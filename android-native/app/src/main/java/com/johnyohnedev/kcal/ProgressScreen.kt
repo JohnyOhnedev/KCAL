@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -97,8 +99,15 @@ fun ProgressScreen(store: Store, version: Int = 0) {
                                 color = Muted, fontWeight = FontWeight.Bold, maxLines = 1)
                             Spacer(Modifier.height(4.dp))
                         }
+                        // Fixed-height bar scaled from its base in the draw phase —
+                        // animating height would relayout on every frame.
                         Box(
-                            Modifier.width(24.dp).height(max(8, (122 * animFrac).toInt()).dp)
+                            Modifier.width(24.dp).height(122.dp)
+                                .graphicsLayer {
+                                    scaleY = animFrac.coerceAtLeast(0.055f)
+                                    transformOrigin = TransformOrigin(0.5f, 1f)
+                                    alpha = if (v > 0) 1f else 0f
+                                }
                                 .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
                                 .background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0.5f))))
                         )
@@ -141,7 +150,8 @@ fun ProgressScreen(store: Store, version: Int = 0) {
                         val frac = if (range > 0) 0.3f + ((v - mn) / range * 0.7).toFloat() else 0.62f
                         val animFrac by animateFloatAsState(frac, spring(dampingRatio = 0.78f, stiffness = 220f), label = "wBar")
                         Box(
-                            Modifier.weight(1f).height(max(10, (92 * animFrac).toInt()).dp)
+                            Modifier.weight(1f).height(92.dp)
+                                .graphicsLayer { scaleY = animFrac; transformOrigin = TransformOrigin(0.5f, 1f) }
                                 .clip(RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
                                 .background(Brush.verticalGradient(listOf(Water, Water.copy(alpha = 0.45f))))
                         )
@@ -190,10 +200,14 @@ fun ProgressScreen(store: Store, version: Int = 0) {
             } else {
                 Row(Modifier.height(112.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                     sleep7.forEach { h ->
-                        val animFrac by animateFloatAsState((h / 10).toFloat().coerceIn(0f, 1f), spring(dampingRatio = 0.78f, stiffness = 220f), label = "sleepBar")
+                        val animFrac by animateFloatAsState(
+                            if (h > 0) (h / 10).toFloat().coerceIn(0.07f, 1f) else 0f,
+                            spring(dampingRatio = 0.78f, stiffness = 220f), label = "sleepBar"
+                        )
                         val c = if (h > 0 && h < store.sleepGoalH - 1) Clay else Water
                         Box(
-                            Modifier.weight(1f).height(max(8, (112 * animFrac).toInt()).dp)
+                            Modifier.weight(1f).height(112.dp)
+                                .graphicsLayer { scaleY = animFrac; transformOrigin = TransformOrigin(0.5f, 1f) }
                                 .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
                                 .background(Brush.verticalGradient(listOf(c, c.copy(alpha = 0.45f))))
                         )

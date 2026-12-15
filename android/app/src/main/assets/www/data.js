@@ -1565,6 +1565,106 @@ window.KCAL_FOODS = [
 
   {id:"mangoPineappleSmoothie", name:"Mango Pineapple Smoothie", ml:"Mango Pineapple Smoothie", cat:"Drinks", serving:"1 glass · 300 ml", grams:300, kcal:210, p:7, c:39, f:4, fibre:4, sugar:30, sodium:75, tone:1, desc:"Tropical mango and pineapple blended with yoghurt and coconut water."},
 
+  /* ── Expanded pantry · Dinner ── */
+  {id:"kothuPorottaChicken", name:"Chicken Kothu Porotta", ml:"ചിക്കൻ കോത്തു പറോട്ട", cat:"Dinner", serving:"1 plate · 260 g", grams:260, kcal:546, p:29, c:57, f:23, fibre:4, sugar:5, sodium:1248, tone:1, desc:"Shredded Kerala porotta tossed on the tawa with chicken, egg, onion and curry leaves."},
+
+  {id:"kothuPorottaBeef", name:"Beef Kothu Porotta", ml:"ബീഫ് കോത്തു പറോട്ട", cat:"Dinner", serving:"1 plate · 260 g", grams:260, kcal:585, p:31, c:55, f:27, fibre:4, sugar:5, sodium:1300, tone:5, desc:"Flaky porotta shredded and stir-fried with spicy beef, egg and shallots."},
+
+  {id:"kothuPorottaEgg", name:"Egg Kothu Porotta", ml:"മുട്ട കോത്തു പറോട്ട", cat:"Dinner", serving:"1 plate · 240 g", grams:240, kcal:480, p:20, c:55, f:20, fibre:3, sugar:4, sodium:1056, tone:3, desc:"Roadside-style kothu porotta with egg, onion, green chilli and a splash of curry."},
+
+  {id:"kothuPorottaVeg", name:"Veg Kothu Porotta", ml:"വെജ് കോത്തു പറോട്ട", cat:"Dinner", serving:"1 plate · 230 g", grams:230, kcal:414, p:13, c:57, f:16, fibre:5, sugar:6, sodium:966, tone:2, desc:"Porotta chopped with carrot, beans, onion and pepper on a hot tawa."},
+
+  {id:"malabarPorotta", name:"Malabar Porotta", ml:"മലബാർ പൊറോട്ട", cat:"Dinner", serving:"1 porotta · 100 g", grams:100, kcal:300, p:7, c:42, f:11, fibre:2, sugar:1, sodium:390, tone:1, desc:"Soft layered Malabar porotta, beaten thin and cooked on a wide tawa."},
+
+  {id:"wheatPorotta", name:"Wheat Porotta", ml:"ഗോതമ്പ് പൊറോട്ട", cat:"Dinner", serving:"1 porotta · 90 g", grams:90, kcal:225, p:7, c:34, f:7, fibre:4, sugar:1, sodium:297, tone:3, desc:"Whole-wheat porotta with fewer layers and less oil — lighter, still flaky."},
+
+  {id:"nadanChickenRoast", name:"Nadan Chicken Roast", ml:"നാടൻ ചിക്കൻ റോസ്റ്റ്", cat:"Dinner", serving:"1 serving · 180 g", grams:180, kcal:351, p:38, c:9, f:18, fibre:2, sugar:4, sodium:846, tone:2, desc:"Chicken roasted dry in coconut oil with onion, pepper and curry leaves."},
+
+  /* ── Expanded pantry · Lunch ── */
+  {id:"chickenPerattu", name:"Chicken Perattu", ml:"ചിക്കൻ പെരട്ട്", cat:"Lunch", serving:"1 serving · 160 g", grams:160, kcal:288, p:35, c:6, f:14, fibre:2, sugar:2, sodium:768, tone:5, desc:"Dry-roasted chicken pieces with crushed pepper, shallots and curry leaves."},
+
+  /* ── Expanded pantry · Dinner ── */
+  {id:"malabarChickenCurry", name:"Malabar Chicken Curry", ml:"മലബാർ ചിക്കൻ കറി", cat:"Dinner", serving:"1 serving · 170 g", grams:170, kcal:289, p:32, c:12, f:14, fibre:3, sugar:5, sodium:782, tone:2, desc:"Malabar chicken in a coconut-shallot masala finished with fried curry leaves."},
+
+  /* ── Expanded pantry · Lunch ── */
+  {id:"varutharachaChicken", name:"Varutharacha Chicken Curry", ml:"വറുത്തരച്ച ചിക്കൻ കറി", cat:"Lunch", serving:"1 serving · 170 g", grams:170, kcal:323, p:32, c:14, f:17, fibre:3, sugar:5, sodium:799, tone:5, desc:"Chicken simmered in a gravy of roasted coconut and whole spices."},
+
+  {id:"nadanKozhiCurry", name:"Nadan Chicken Curry", ml:"നാടൻ കോഴി കറി", cat:"Lunch", serving:"1 serving · 160 g", grams:160, kcal:280, p:32, c:10, f:14, fibre:2, sugar:4, sodium:720, tone:5, desc:"Country chicken cooked slowly with coconut, pepper and coconut oil."},
+
+  /* ── Expanded pantry · Dinner ── */
+  {id:"beefChaps", name:"Beef Chaps", ml:"ബീഫ് ചാപ്സ്", cat:"Dinner", serving:"1 serving · 150 g", grams:150, kcal:390, p:33, c:12, f:22, fibre:2, sugar:4, sodium:780, tone:5, desc:"Malabar-style beef chaps in a thick coconut-shallot masala."},
+
+  {id:"muttonChaps", name:"Mutton Chaps", ml:"മട്ടൻ ചാപ്സ്", cat:"Dinner", serving:"1 serving · 160 g", grams:160, kcal:400, p:34, c:11, f:26, fibre:2, sugar:5, sodium:800, tone:5, desc:"Tender mutton chaps braised with pepper, onion and coconut milk."},
+
+  {id:"duckMappas", name:"Duck Mappas", ml:"ഡക്ക് മാപ്പസ്", cat:"Dinner", serving:"1 serving · 200 g", grams:200, kcal:440, p:36, c:16, f:26, fibre:4, sugar:7, sodium:960, tone:5, desc:"Duck simmered in coconut milk with potato, tomato and whole spices."},
+
+  /* ── Expanded pantry · Lunch ── */
+  {id:"nadanMeenCurry", name:"Nadan Meen Curry", ml:"നാടൻ മീൻ കറി", cat:"Lunch", serving:"1 piece with gravy · 150 g", grams:150, kcal:202, p:22, c:8, f:10, fibre:2, sugar:3, sodium:690, tone:2, desc:"Home-style fish curry with shallots, ginger and curry leaves."},
+
+  {id:"kottayamMeenCurry", name:"Kottayam Meen Curry", ml:"കോട്ടയം മീൻ കറി", cat:"Lunch", serving:"1 piece with gravy · 160 g", grams:160, kcal:208, p:22, c:10, f:10, fibre:2, sugar:4, sodium:768, tone:5, desc:"Dark, tangy fish curry simmered in a clay pot with kudampuli and coconut oil."},
+
+  {id:"meenVevichathu", name:"Meen Vevichathu", ml:"മീൻ വേവിച്ചത്", cat:"Lunch", serving:"1 piece with gravy · 160 g", grams:160, kcal:200, p:24, c:8, f:8, fibre:2, sugar:3, sodium:752, tone:5, desc:"Kerala-style fish gently poached in a mild coconut gravy."},
+
+  /* ── Expanded pantry · Seafood ── */
+  {id:"netholiFry", name:"Netholi Fry", ml:"നെത്തോലി ഫ്രൈ", cat:"Seafood", serving:"1 serving · 100 g", grams:100, kcal:210, p:20, c:8, f:11, fibre:1, sugar:2, sodium:480, tone:5, desc:"Tiny anchovies coated in rice flour, turmeric and chilli, fried crisp."},
+
+  {id:"koonthalRoast", name:"Koonthal Roast", ml:"കൂന്തൽ റോസ്റ്റ്", cat:"Seafood", serving:"1 serving · 150 g", grams:150, kcal:240, p:27, c:9, f:11, fibre:2, sugar:3, sodium:690, tone:2, desc:"Squid rings roasted dry with pepper, shallots and coconut oil."},
+
+  {id:"kallummakkayaCurry", name:"Kallummakkaya Curry", ml:"കല്ലുമ്മക്കായ കറി", cat:"Seafood", serving:"1 bowl · 180 g", grams:180, kcal:270, p:25, c:14, f:14, fibre:3, sugar:4, sodium:900, tone:2, desc:"Mussels in a fiery coconut-chilli masala — Malabar's beloved street bowl."},
+
+  {id:"kakkaIrachiThoran", name:"Kakka Irachi Thoran", ml:"കാക്ക ഇറച്ചി തോരൻ", cat:"Seafood", serving:"1 serving · 140 g", grams:140, kcal:217, p:20, c:10, f:11, fibre:3, sugar:3, sodium:658, tone:1, desc:"Clams stir-fried with grated coconut, shallots and curry leaves."},
+
+  /* ── Expanded pantry · Dinner ── */
+  {id:"thalaCurry", name:"Thala Curry", ml:"തല കറി", cat:"Dinner", serving:"1 serving · 180 g", grams:180, kcal:414, p:36, c:11, f:25, fibre:3, sugar:4, sodium:936, tone:5, desc:"Peppery mutton head curry from Malabar — a slow, deeply savoury specialty."},
+
+  /* ── Expanded pantry · Snacks ── */
+  {id:"chickenKondattam", name:"Chicken Kondattam", ml:"ചിക്കൻ കൊണ്ടാട്ടം", cat:"Snacks", serving:"1 serving · 80 g", grams:80, kcal:200, p:24, c:5, f:10, fibre:1, sugar:2, sodium:720, tone:5, desc:"Sun-dried chicken tossed with chilli and shallots — a Konkan-Kerala pantry snack."},
+
+  /* ── Expanded pantry · Breakfast ── */
+  {id:"cherupayarKanji", name:"Cherupayar Kanji", ml:"ചെറുപയർ കഞ്ഞി", cat:"Breakfast", serving:"1 bowl · 250 ml", grams:250, kcal:212, p:11, c:32, f:5, fibre:6, sugar:2, sodium:550, tone:3, desc:"Green gram simmered with rice and coconut milk — a gentle Kerala breakfast porridge."},
+
+  {id:"koovaPuzhukku", name:"Koova Puzhukku", ml:"കൂവ പുഴുക്ക്", cat:"Breakfast", serving:"1 serving · 180 g", grams:180, kcal:252, p:3, c:56, f:2, fibre:4, sugar:2, sodium:324, tone:3, desc:"Arrowroot mashed warm with coconut and shallots — an old North Kerala staple."},
+
+  {id:"kappaVevichathu", name:"Kappa Vevichathu", ml:"കപ്പ വേവിച്ചത്", cat:"Breakfast", serving:"1 serving · 180 g", grams:180, kcal:225, p:2, c:50, f:2, fibre:5, sugar:2, sodium:432, tone:3, desc:"Boiled tapioca chunks served with coconut chutney and hot kanji."},
+
+  /* ── Expanded pantry · Dinner ── */
+  {id:"chickenMappas", name:"Kozhi Mappas", ml:"ചിക്കൻ മാപ്പസ്", cat:"Dinner", serving:"1 serving · 190 g", grams:190, kcal:361, p:34, c:15, f:19, fibre:3, sugar:6, sodium:893, tone:2, desc:"Chicken in a mild coconut-milk gravy with tomato, potato and shallots."},
+
+  /* ── Expanded pantry · Lunch ── */
+  {id:"pavakkaThoran", name:"Pavakka Thoran", ml:"പാവയ്ക്ക തോരൻ", cat:"Lunch", serving:"1 serving · 120 g", grams:120, kcal:114, p:3, c:11, f:7, fibre:5, sugar:3, sodium:312, tone:1, desc:"Bitter gourd finely chopped with coconut, shallots and a mustard tempering."},
+
+  {id:"cheeraThoran", name:"Cheera Thoran", ml:"ചീര തോരൻ", cat:"Lunch", serving:"1 serving · 120 g", grams:120, kcal:90, p:4, c:8, f:5, fibre:4, sugar:2, sodium:300, tone:0, desc:"Red and green amaranth leaves tossed with coconut and garlic."},
+
+  {id:"kovakkaMezhukkupuratti", name:"Kovakka Mezhukkupuratti", ml:"കോവയ്ക്ക മെഴുക്കുപുരട്ടി", cat:"Lunch", serving:"1 serving · 120 g", grams:120, kcal:126, p:3, c:11, f:8, fibre:4, sugar:3, sodium:336, tone:3, desc:"Ivy gourd stir-fried with onion, turmeric and crushed chilli."},
+
+  {id:"vazhakkaMezhukkupuratti", name:"Vazhakka Mezhukkupuratti", ml:"വാഴക്ക മെഴുക്കുപുരട്ടി", cat:"Lunch", serving:"1 serving · 130 g", grams:130, kcal:162, p:3, c:26, f:6, fibre:4, sugar:5, sodium:351, tone:2, desc:"Raw plantain stir-fried with shallots, turmeric and crushed chilli."},
+
+  {id:"muringakkaMezhukkupuratti", name:"Muringakka Mezhukkupuratti", ml:"മുരിങ്ങയ്ക്ക മെഴുക്കുപുരട്ടി", cat:"Lunch", serving:"1 serving · 130 g", grams:130, kcal:136, p:4, c:14, f:8, fibre:5, sugar:3, sodium:364, tone:1, desc:"Drumstick pieces sautéed with onion, coconut oil and crushed pepper."},
+
+  {id:"chakkakuruThoran", name:"Chakkakuru Thoran", ml:"ചക്കക്കുരു തോരൻ", cat:"Lunch", serving:"1 serving · 140 g", grams:140, kcal:210, p:8, c:22, f:10, fibre:6, sugar:3, sodium:364, tone:2, desc:"Jackfruit seeds stir-fried with coconut, shallots and pepper — nutty and filling."},
+
+  {id:"thengaChammanthi", name:"Pacha Thenga Chammanthi", ml:"തേങ്ങ ചമ്മന്തി", cat:"Lunch", serving:"2 tbsp · 40 g", grams:40, kcal:96, p:2, c:3, f:9, fibre:3, sugar:1, sodium:128, tone:1, desc:"Coconut, shallot and chilli chutney pounded with a little tamarind — for kanji and dosa."},
+
+  {id:"chakkaPuzhukku", name:"Chakka Puzhukku", ml:"ചക്ക പുഴുക്ക്", cat:"Lunch", serving:"1 serving · 180 g", grams:180, kcal:198, p:4, c:40, f:4, fibre:5, sugar:11, sodium:360, tone:1, desc:"Tender jackfruit mashed with coconut and turmeric — a monsoon staple."},
+
+  /* ── Expanded pantry · Snacks ── */
+  {id:"kariveppilaPodi", name:"Kariveppila Podi", ml:"കറിവേപ്പില പൊടി", cat:"Snacks", serving:"1 tbsp · 10 g", grams:10, kcal:38, p:1, c:4, f:2, fibre:2, sugar:0, sodium:60, tone:0, desc:"Dry-roasted curry leaf powder with urad dal and chilli — stir into rice with ghee."},
+
+  {id:"unakkaMeenChammanthi", name:"Unakka Meen Chammanthi", ml:"ഉണക്ക മീൻ ചമ്മന്തി", cat:"Snacks", serving:"2 tbsp · 40 g", grams:40, kcal:84, p:9, c:3, f:4, fibre:2, sugar:1, sodium:560, tone:5, desc:"Dried fish roasted with coconut, shallots and chillies — a fiery chutney for kanji."},
+
+  {id:"madhuraKizhanguFry", name:"Madhura Kizhangu Fry", ml:"മധുരക്കിഴങ്ങ് ഫ്രൈ", cat:"Snacks", serving:"1 serving · 120 g", grams:120, kcal:216, p:2, c:36, f:7, fibre:4, sugar:10, sodium:216, tone:2, desc:"Sweet potato wedges shallow-fried with curry leaves and a pinch of salt."},
+
+  /* ── Expanded pantry · Fruits ── */
+  {id:"nendranBanana", name:"Nendran Banana (ripe)", ml:"നേന്ത്രപ്പഴം", cat:"Fruits", serving:"1 medium · 120 g", grams:120, kcal:114, p:1, c:28, f:0, fibre:3, sugar:18, sodium:6, tone:1, desc:"Kerala's own cooking banana, eaten ripe and soft with tea or puttu."},
+
+  /* ── Expanded pantry · Desserts ── */
+  {id:"muttaSurka", name:"Mutta Surka", ml:"മുട്ട സുർക്ക", cat:"Desserts", serving:"1 piece · 100 g", grams:100, kcal:250, p:8, c:32, f:10, fibre:0, sugar:20, sodium:80, tone:1, desc:"Malabar sweet omelette with coconut and cardamom, cooked in ghee."},
+
+  {id:"avaloseUnda", name:"Avalose Unda", ml:"അവലോസ് ഉണ്ട", cat:"Desserts", serving:"2 pieces · 50 g", grams:50, kcal:190, p:2, c:30, f:7, fibre:1, sugar:13, sodium:20, tone:1, desc:"Roasted rice-flour and coconut sweets rolled with cardamom — an old tea-time treat."},
+
+  /* ── Expanded pantry · Drinks ── */
+  {id:"kattanKappi", name:"Kattan Kappi", ml:"കട്ടൻ കാപ്പി", cat:"Drinks", serving:"1 cup · 150 ml", grams:150, kcal:6, p:0, c:1, f:0, fibre:0, sugar:0, sodium:8, tone:5, desc:"Strong black coffee, no milk, no sugar — the way Kerala kitchens run."},
+
   /* ── Expanded pantry · Breakfast ── */
   {id:"mysoredosa", name:"Mysore Dosa", ml:"ಮೈಸೂರು ದೋಸೆ", cat:"Breakfast", serving:"1 dosa · 150 g", grams:150, kcal:255, p:6, c:40, f:8, fibre:3, sugar:2, sodium:390, tone:0, desc:"Crisp dosa brushed with fiery red chutney and stuffed with potato palya."},
 

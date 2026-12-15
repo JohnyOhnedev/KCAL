@@ -168,6 +168,67 @@ class Store(context: Context) {
 
     fun logsOn(date: String): List<LogEntry> = logs.filter { it.date == date }
 
+    /** Distinct foods eaten in the last two weeks, newest first — used for one-tap re-logging. */
+    fun recentFoods(limit: Int = 10): List<Food> {
+        val all = allFoods()
+        val seen = LinkedHashMap<String, Food>()
+        for (off in 0..13) {
+            for (l in logsOn(dateKey(-off)).asReversed()) {
+                if (seen.containsKey(l.foodId)) continue
+                val f = all.find { it.id == l.foodId } ?: all.find { it.name == l.name }
+                if (f != null) seen[l.foodId.ifBlank { l.name }] = f
+                if (seen.size >= limit) break
+            }
+            if (seen.size >= limit) break
+        }
+        return seen.values.toList()
+    }
+
+    /**
+     * Restore a backup written by [exportJson]. Merges instead of replacing:
+     * entries that already exist (same day, food, quantity and meal) are skipped,
+     * custom foods are matched by id. Returns a short human summary.
+     */
+    fun importJson(text: String): String {
+        val root = JSONObject(text)
+        if (!root.has("logs") && !root.has("custom")) throw IllegalArgumentException("Not a KCAL backup")
+
+        val logsArr = root.optJSONArray("logs") ?: JSONArray()
+        val seenKeys = logs.map { "${it.date}|${it.foodId}|${it.qty}|${it.meal}" }.toHashSet()
+        var addedLogs = 0
+        for (i in 0 until logsArr.length()) {
+            val o = logsArr.optJSONObject(i) ?: continue
+            val entry = LogEntry(
+                o.optString("date"), o.optString("foodId"), o.optString("name"),
+                o.optString("serving"), o.optDouble("qty", 1.0), o.optString("meal", "Lunch"),
+                o.optInt("kcal"), o.optInt("p"), o.optInt("c"), o.optInt("f"),
+                o.optInt("fibre"), o.optInt("sugar"), o.optInt("sodium")
+            )
+            if (entry.date.isBlank() || entry.name.isBlank()) continue
+            val key = "${entry.date}|${entry.foodId}|${entry.qty}|${entry.meal}"
+            if (!seenKeys.add(key)) continue
+            logs.add(entry); addedLogs++
+        }
+
+        val customArr = root.optJSONArray("custom") ?: JSONArray()
+        val knownIds = customFoods.map { it.id }.toHashSet()
+        var addedFoods = 0
+        for (i in 0 until customArr.length()) {
+            val o = customArr.optJSONObject(i) ?: continue
+            val f = foodFromJson(o, custom = true)
+            if (f.id.isBlank() || f.name.isBlank() || !knownIds.add(f.id)) continue
+            customFoods.add(f); addedFoods++
+        }
+
+        root.optInt("goal", goal).let { if (it in 800..6000) goal = it }
+        root.optInt("waterGoal", waterGoal).let { if (it in 1..20) waterGoal = it }
+        root.optInt("glassMl", glassMl).let { if (it in 100..1000) glassMl = it }
+
+        save()
+        return "Restored $addedLogs entr${if (addedLogs == 1) "y" else "ies"}" +
+            (if (addedFoods > 0) " and $addedFoods custom food(s)" else "")
+    }
+
     fun save() {
         val e = prefs.edit()
         e.putString("name", name)

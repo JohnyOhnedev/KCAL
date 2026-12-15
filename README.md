@@ -4,16 +4,17 @@ A free, mobile-first calorie tracker built for Kerala food. No subscription, no 
 
 KCAL ships in two builds from one food database: a **native Android app** (Kotlin + Jetpack Compose, the current primary build) and the original **web/PWA app** — plus a legacy WebView APK kept for the web build's barcode lookup.
 
-> **Current version: v1.4.1** (versionCode 8, on `main`) · **Latest published release: [v1.4.1](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.4.1)** · **1,658 foods** · Android 7.0+ (minSdk 24)
+> **Current version: v1.4.2** (versionCode 9, on `main`) · **Latest published release: [v1.4.1](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.4.1)** · **1,700 foods** · Android 7.0+ (minSdk 24)
 
 ## What's new in v1.4.x
 
+- **v1.4.2** — **+42 foods (1,700 total)**, Kerala first: kothu porotta (chicken, beef, egg, veg), Malabar and wheat porotta, beef/mutton chaps, chicken perattu, kozhi mappas, duck mappas, Kottayam meen curry, netholi fry, koonthal roast, kallummakkaya curry, kakka irachi thoran, thala curry, and niche village dishes like koova puzhukku, pacha thenga chammanthi, chakkakuru thoran, kumbilappam-style treats, mutta surka, avalose unda and cherupayar kanji. UI: a one-tap **“Log again”** recent-foods strip on Today, subtle scroll parallax header, and 120Hz-friendly animations — progress bars and chart bars now scale in the draw phase (no per-frame relayout) on both the native app and the web build.
 - **v1.4.1** — **+1,090 foods (1,658 total)**: an expanded pantry across Indian breakfasts and regional thalis, biriyanis, Mexican/Latin street food, East & South-East Asian dishes, European classics, Mediterranean & Middle Eastern plates, plus healthy bowls, salads, drinks and desserts, with new **Bakery**, **Salads** and **Grill** categories. Fasting and sleep cards fixed and rebuilt on local Compose state: 12–24h fast-goal chips (12/14/16/18/20/24h) that respond instantly, live timer with time-left and "ends at" time, a native sleep time-picker dialog, 42 achievements, faster screen transitions and nav animation, boot-proofing, and the Biriyani category synced across builds.
 - **v1.4.0** — +126 foods (568 total) with new **Biriyani** and **Arabic** categories and more Kerala classics; fast tween screen transitions with no ghosted double-exposed screens; redesigned goal steppers (label on top, big value below, −/+ grouped on the right); static ambient glows and capped stagger animations for smoother scrolling.
 
 ## What's inside
 
-- **1,658 foods in 27 categories** with per-serving calories and full macros (protein, carbs, fat, fibre, sugar, sodium): puttu & kadala curry, matta rice, meen mulakittathu, pazham pori, karimeen, duck roast — 44 biriyanis (Thalassery, Kozhikode beef, Hyderabadi, Kolkata, Kacchi, Sindhi…), 36 Arabic dishes (mandhi, madhoodh, kabsa, Al Faham, shawarma…), pan-Indian favourites, butter chicken, ramen, sushi, burritos, burgers, pad thai, bibimbap, birria tacos, mole poblano, xiaolongbao, tonkotsu ramen, paella, moussaka, kebabs and grill plates, healthy bowls, salads, desserts, fruits, soups and seafood, each with its native name.
+- **1,700 foods in 27 categories** with per-serving calories and full macros (protein, carbs, fat, fibre, sugar, sodium): puttu & kadala curry, matta rice, meen mulakittathu, pazham pori, karimeen, duck roast — 44 biriyanis (Thalassery, Kozhikode beef, Hyderabadi, Kolkata, Kacchi, Sindhi…), 36 Arabic dishes (mandhi, madhoodh, kabsa, Al Faham, shawarma…), pan-Indian favourites, butter chicken, ramen, sushi, burritos, burgers, pad thai, bibimbap, birria tacos, mole poblano, xiaolongbao, tonkotsu ramen, paella, moussaka, kebabs and grill plates, healthy bowls, salads, desserts, fruits, soups and seafood, each with its native name.
 - **Today dashboard** — eaten/left hero stat, five macro tiles (protein/carbs/fat/fibre/sugar) with % of goal, a water tracker with a living glass showing **glasses, ml and litres** (glass size adjustable), meals grouped by Breakfast / Lunch / Evening / Dinner, and a personalised **"For tomorrow" coach** that reads what you actually ate (top food, protein %, fibre, sugar, sodium, fried-food count, fruit/greens, water, sleep) and writes a motivation message plus one concrete next-day tip.
 - **Fasting card** — pick a 12–24h window, live elapsed timer, progress bar with time remaining and the clock time your fast ends, then "End fast & log"; your last fast is always one tap away.
 - **Sleep card** — bedtime and wake-up via a native time-picker (steppers in the web build), duration vs your goal, and a 1–5 quality rating (Rough → Deep).
@@ -47,7 +48,7 @@ Then open `http://<your-computer-ip>:8000` on your phone (same Wi-Fi) and use **
 
 ## Build from source
 
-**Native Android app** (current build, v1.4.1) — prerequisites: JDK 17 + Android SDK 34.
+**Native Android app** (current build, v1.4.2) — prerequisites: JDK 17 + Android SDK 34.
 
 ```powershell
 cd android-native
@@ -62,7 +63,7 @@ After editing the food database, regenerate the native list (`data.js` is the si
 python android-native/tools/generate_foods.py
 ```
 
-The expanded pantry (+1,090 foods) is generated into the marked block at the end of `data.js` by `android-native/tools/expand_foods.py` (with drop-in packs in `android-native/tools/packs/`); `tools/check_packs.py` validates it against the hand-curated core before you expand and regenerate:
+The expanded pantry (+1,132 foods) is generated into the marked block at the end of `data.js` by `android-native/tools/expand_foods.py` (with drop-in packs in `android-native/tools/packs/`); `tools/check_packs.py` validates it against the hand-curated core before you expand and regenerate:
 
 ```bash
 python android-native/tools/check_packs.py   # validate against the core database
@@ -79,7 +80,7 @@ python android-native/tools/generate_foods.py
 | Path | Purpose |
 | --- | --- |
 | `index.html`, `style.css`, `app.js` | Web/PWA app screens, glass design system, and logic (also the WebView build's source) |
-| `data.js` | Food database — **1,658 foods** (568 hand-curated core + 1,090 generated expanded pantry), the single source of truth for every build; add your own foods here |
+| `data.js` | Food database — **1,700 foods** (568 hand-curated core + 1,132 generated expanded pantry), the single source of truth for every build; add your own foods here |
 | `android-native/` | Native Kotlin + Jetpack Compose app (current primary build) — `MainActivity.kt` (Today/Foods/Progress/You, fasting, sleep), `FoodsScreen.kt`, `ProgressScreen.kt`, `YouScreen.kt`, `Store.kt` (on-device persistence), `UpdateManager.kt`, generated `Foods.kt` |
 | `android/` | Legacy WebView wrapper (v1.1.1) around the web build |
 | `KCAL-native.apk`, `KCAL.apk` | Prebuilt APKs at the repo root |

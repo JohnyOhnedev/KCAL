@@ -396,7 +396,8 @@ function waterGlasses(){ return state.water[todayISO()] || 0; }
 function paintWater(){
   const g=waterGlasses(), goal=state.waterGoal, glass=state.glassMl||250, ml=g*glass, goalMl=goal*glass;
   const fill=$("#waterFill");
-  fill.style.height = Math.min(100, g/goal*100) + "%";
+  /* scaleY on the compositor — no layout pass per frame (120Hz friendly) */
+  fill.style.transform = "scaleY(" + Math.min(1, g/goal) + ")";
   fill.classList.toggle("empty", g===0);
   $("#waterCount").textContent = `${g} / ${goal} glasses · ${fmtLitre(ml)} L`;
   $("#waterMl").innerHTML = ml>=1000
@@ -617,7 +618,7 @@ function renderSleepChart(){
     ? `${logged.length} of 7 nights logged · Best ${Math.max(...logged).toFixed(1)}h · Goal ${state.sleepGoalH}h`
     : "Log last night from the Today tab to start your rhythm.";
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    $$("#sleepChart .bar").forEach(b=>b.style.height=b.dataset.h+"%");
+    $$("#sleepChart .bar").forEach(b=>b.style.transform="scaleY("+Math.min(1,(parseFloat(b.dataset.h)||0)/100)+")");
   }));
 }
 
@@ -1144,7 +1145,7 @@ function renderProgress(){
       : "Log a few days and your weekly pattern will show up here.";
   }
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    $$("#weekChart .bar").forEach(b=>b.style.height=b.dataset.h+"%");
+    $$("#weekChart .bar").forEach(b=>b.style.transform="scaleY("+Math.min(1,(parseFloat(b.dataset.h)||0)/100)+")");
   }));
   renderWeightChart();
   renderSleepChart();
@@ -1340,7 +1341,7 @@ function renderWeightChart(){
      diff>0? (state.body.goal==="bulk"? "gaining as planned on your surplus." : "upward trend — check portions and oils for a week.") :
              "holding steady — consistency is the whole game.");
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    $$("#weightChart .bar").forEach(b=>b.style.height=b.dataset.h+"%");
+    $$("#weightChart .bar").forEach(b=>b.style.transform="scaleY("+Math.min(1,(parseFloat(b.dataset.h)||0)/100)+")");
   }));
 }
 

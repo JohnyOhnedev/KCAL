@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -78,7 +79,7 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "1.4.0"
+const val APP_VERSION = "1.4.2"
 
 // KCAL palette — obsidian black glass with Kerala turmeric, leaf, clay and backwater teal accents
 val Cream = Color(0xFFF5F3EE)
@@ -212,6 +213,21 @@ fun FoodTile(food: Food, size: Int = 50, radius: Int = 15) {
     }
 }
 
+/** Compact one-tap chip: small food tile, name and a plus — for the "log again" strip. */
+@Composable
+fun RecentPill(food: Food, onClick: () -> Unit) {
+    Row(
+        Modifier.height(40.dp).pressable(onClick = onClick).glass(CircleShape, tintAlpha = 0.72f, sheen = 0.06f)
+            .padding(start = 6.dp, end = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FoodTile(food, 28, 9)
+        Text(food.name, color = Cream, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text("+", color = Turmeric, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
 @Composable
 fun FoodPoster(food: Food, onClick: () -> Unit) {
     val (c1, c2) = tileColors(food)
@@ -296,10 +312,19 @@ fun KcalProgressBar(
     modifier: Modifier = Modifier,
     height: Int = 8
 ) {
-    val anim by animateFloatAsState(fraction.coerceIn(0f, 1f), spring(dampingRatio = 0.8f, stiffness = 180f), label = "barFill")
+    // Scale in the draw phase (graphicsLayer) instead of animating width:
+    // no relayout per frame, so the fill stays buttery at 120Hz.
+    val anim by animateFloatAsState(
+        fraction.coerceIn(0f, 1f),
+        spring(dampingRatio = 0.8f, stiffness = 180f, visibilityThreshold = 0.001f), label = "barFill"
+    )
     Box(modifier.fillMaxWidth().height(height.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.09f))) {
         Box(
-            Modifier.fillMaxWidth(anim.coerceAtLeast(0.0001f)).fillMaxHeight().clip(CircleShape)
+            Modifier.fillMaxWidth().fillMaxHeight()
+                .graphicsLayer {
+                    scaleX = anim.coerceAtLeast(0.0001f)
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                }
                 .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.72f), color)))
         )
     }

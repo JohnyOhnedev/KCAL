@@ -1,8 +1,9 @@
 /* KCAL — Liquid Glass, dark-first.
    Performance notes for 120Hz Android: animations touch only transform/
-   opacity (compositor-friendly), backdrop blur is kept modest, periodic
-   shine repaint is removed, and off-screen food cards use
-   content-visibility so long lists scroll cheaply. */
+   opacity (compositor-friendly) — water level and all chart bars animate
+   with scaleY instead of height so there is no per-frame layout — backdrop
+   blur is kept modest, periodic shine repaint is removed, and off-screen
+   food cards use content-visibility so long lists scroll cheaply. */
 :root{
   --ink:#F2EFE3; --ink-soft:#A9C0B0; --turmeric:#F0B64F; --clay:#E8A87C;
   --leaf:#3E9B68; --leaf-deep:#1E6B48;
@@ -251,8 +252,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .water-stage{display:flex; flex-direction:column; align-items:center; gap:12px; margin-top:12px}
 .water-glass{position:relative; width:74px; height:88px; border:2.5px solid var(--stroke); border-top-width:1px;
   border-radius:6px 6px 18px 18px / 6px 6px 14px 14px; overflow:hidden; background:var(--field-bg)}
-.water-fill{position:absolute; left:0; right:0; bottom:0; height:0%; background:linear-gradient(180deg,#63B7C9,#2E82A0);
-  transition:height .7s var(--spring)}
+.water-fill{position:absolute; left:0; right:0; bottom:0; height:100%; background:linear-gradient(180deg,#63B7C9,#2E82A0);
+  transform-origin:bottom center; transform:scaleY(0); transition:transform .7s var(--spring); will-change:transform}
 .water-fill.empty .wave{opacity:0}
 .wave{position:absolute; top:-7px; left:0; width:200%; height:9px; opacity:.85; transition:opacity .3s}
 .wave path{fill:#8FD3E3}
@@ -334,9 +335,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .chart-card{padding:18px; margin-bottom:14px}
 .chart{display:flex; align-items:flex-end; gap:10px; height:150px; margin-top:8px}
 .bar-col{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:6px}
-.bar{width:100%; max-width:34px; border-radius:12px 12px 5px 5px; height:0%;
+.bar{width:100%; max-width:34px; border-radius:12px 12px 5px 5px; height:100%;
   background:linear-gradient(180deg,#6FBF8A,#1E6B48); box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
-  transition:height .65s var(--ease); will-change:height}
+  transform-origin:bottom center; transform:scaleY(0);
+  transition:transform .65s var(--ease); will-change:transform}
 .bar.over{background:linear-gradient(180deg,#E8A87C,#C96F4A)}
 .bar.today-bar{background:linear-gradient(180deg,#F3C266,#D98E1B)}
 .chart-axis{display:flex; gap:10px; margin-top:8px}
@@ -467,7 +469,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .backdrop.open{opacity:1; pointer-events:auto}
 .sheet{position:absolute; left:0; right:0; bottom:0; z-index:45; border-radius:34px 34px 0 0;
   padding:12px 22px calc(26px + env(safe-area-inset-bottom));
-  transform:translate3d(0,106%,0); transition:transform .38s var(--ease);
+  transform:translate3d(0,106%,0); transition:transform .42s var(--spring);
   max-height:90dvh; overflow-y:auto; overscroll-behavior:contain; will-change:transform}
 .sheet.open{transform:translate3d(0,0,0)}
 .sheet-handle{display:block; width:44px;height:5px;border-radius:99px; background:var(--track); margin:2px auto 16px}

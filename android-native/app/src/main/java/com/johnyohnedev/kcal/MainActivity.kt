@@ -439,13 +439,19 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
         }
     }
 
+    val scrollState = rememberScrollState()
+    val recentFoods = remember(version, today) { store.recentFoods(8) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().verticalScroll(scrollState)
             .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 176.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // ── Header ──────────────────────────────────────────────
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        // ── Header (subtle scroll parallax — read in the draw phase only) ──
+        Row(Modifier.fillMaxWidth().graphicsLayer {
+            val v = scrollState.value.coerceAtMost(180)
+            translationY = v * 0.22f
+            alpha = (1f - v / 420f).coerceIn(0.35f, 1f)
+        }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(dateText.uppercase(), color = Turmeric, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
                 Spacer(Modifier.height(4.dp))
@@ -532,6 +538,29 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
             SmallActionPill("+ 250 ml water", onClick = {
                 store.water[today] = minOf(20, (store.water[today] ?: 0) + 1); store.save(); refresh()
             }, accent = Water)
+        }
+
+        // ── Log again · one-tap recent foods ─────────────────────
+        if (recentFoods.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                SectionHeader("Log again", actionLabel = "All foods →", onAction = onLogFood)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    items(recentFoods, key = { it.id }) { rf ->
+                        RecentPill(rf) {
+                            val mealNow = when { hour < 11 -> "Breakfast"; hour < 16 -> "Lunch"; hour < 20 -> "Evening"; else -> "Dinner" }
+                            store.logs.add(
+                                LogEntry(
+                                    date = today, foodId = rf.id, name = rf.name, serving = rf.serving,
+                                    qty = 1.0, meal = mealNow, kcal = rf.kcal, p = rf.p, c = rf.c,
+                                    f = rf.f, fibre = rf.fibre, sugar = rf.sugar, sodium = rf.sodium
+                                )
+                            )
+                            store.save(); refresh()
+                            toast(ctx, "Added ${rf.name} · ${fmtI(rf.kcal)} kcal")
+                        }
+                    }
+                }
+            }
         }
 
         // ── Macro tiles carousel ────────────────────────────────

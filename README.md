@@ -22,8 +22,9 @@ KCAL ships in two builds from one food database: a **native Android app** (Kotli
 - **Sleep card** — bedtime and wake-up via a native time-picker (steppers in the web build), duration vs your goal, and a 1–5 quality rating (Rough → Deep).
 - **Foods browser** — search by name or native script (English or Malayalam), category chips, sorting (default, kcal ↑/↓, protein), favourites, portion chips (½–2 servings), gram weighing with per-100g values, %‑of-goal macros in the detail sheet, and **"My own food"** — manually add or edit anything with serving, grams, calories, all macros and a category; deletable any time.
 - **Progress** — 7-day calorie chart, weight trend, last-7-nights sleep chart, daily balance with sodium, gentle insights instead of guilt trips, and **42 achievements** (streaks, protein/water/sleep goals, fast milestones, variety and logging records).
-- **You** — Mifflin–St Jeor BMR/TDEE calculator (age, height, weight, target weight) with **cut / maintain / bulk** plans in kcal/day and kg/week plus a target-weight ETA, recommended water by body weight (35 ml/kg), daily-calorie/sleep/water goals, data export, and a true-zero reset. Your data never leaves this phone.
-- **Obsidian liquid-glass design** — near-black glass theme with translucent cards, a floating pill tab bar with a slippery sliding droplet indicator (velocity-based stretch/squash) and a live daily mini bar, bundled Fraunces/Manrope typography (no runtime font downloads), and fast shared-axis screen transitions (~300 ms so taps feel instant).
+- **You** — Mifflin–St Jeor BMR/TDEE calculator (age, height, weight, target weight) with **cut / maintain / bulk** plans in kcal/day and kg/week plus a target-weight ETA and a **BMI + healthy weight range** readout, recommended water by body weight (35 ml/kg), daily-calorie/sleep/water goals, **Export / Import backup**, **Share today**, and a true-zero reset. The **Appearance** (themes) and **App updates** cards sit at the bottom of this tab. Your data never leaves this phone.
+- **Five themes, liquid-glass design** — **Obsidian** (default near-black), **Midnight**, **Forest**, **Ember** and **Daylight** (a warm light theme), each with translucent glass cards, a floating pill tab bar with a slippery sliding droplet indicator (velocity-based stretch/squash) and a live daily mini bar, bundled Manrope typography (no runtime font downloads), and fast shared-axis screen transitions (~300 ms so taps feel instant). The theme is saved on the device and changes with a soft fade.
+- **Animated, tactile controls** — every button and chip presses with a springy scale and hover bloom, input fields animate their border, fill, label and icon colours on focus, and progress bars and charts scale in the draw phase so they stay smooth at 120Hz.
 - **In-app auto-updater (native)** — checks the public `JohnyOhnedev/KCAL-updates` releases-only mirror (this source repo is private), downloads with progress, verifies the SHA-256 checksum **and** signing certificate, then launches the Android installer. No browser, no manual APK hunting.
 - **Barcode lookup (web/WebView builds)** — type or scan a barcode and pull nutrition from Open Food Facts — the one feature that needs the internet (and camera) in the web build.
 - **120Hz / low-end Android friendly** — animations use only transform + opacity, the nav indicator moves in the draw phase (no per-frame relayout), ambient glows are static, and list rendering is kept cheap so scrolling stays fluid.
@@ -37,7 +38,7 @@ This repo is **private**, and GitHub Pages for private repos needs a paid plan �
 1. Open the [latest release](https://github.com/JohnyOhnedev/KCAL/releases/latest) on your phone browser.
 2. Download **`KCAL-native.apk`** and allow installs from your browser/files when Android asks.
 3. Tap to install. It's the same package (`com.johnyohnedev.kcal`) as the old WebView build, so it replaces it — but the native app has its own on-device data store and starts at a true zero.
-4. After that, updates arrive **inside the app** (You tab → App updates): verified download, one tap to install.
+4. After that, updates arrive **inside the app** (You tab → App updates, at the bottom of the tab): verified download, one tap to install.
 
 ### Web app (no install)
 
@@ -83,7 +84,7 @@ python android-native/tools/generate_foods.py
 | --- | --- |
 | `index.html`, `style.css`, `app.js` | Web/PWA app screens, glass design system, and logic (also the WebView build's source) |
 | `data.js` | Food database — **1,700 foods** (568 hand-curated core + 1,132 generated expanded pantry), the single source of truth for every build; add your own foods here |
-| `android-native/` | Native Kotlin + Jetpack Compose app (current primary build) — `MainActivity.kt` (Today/Foods/Progress/You, fasting, sleep), `FoodsScreen.kt`, `ProgressScreen.kt`, `YouScreen.kt`, `Store.kt` (on-device persistence), `UpdateManager.kt`, generated `Foods.kt` |
+| `android-native/` | Native Kotlin + Jetpack Compose app (current primary build) — `MainActivity.kt` (Today/Foods/Progress/You, fasting, sleep), `FoodsScreen.kt`, `ProgressScreen.kt`, `YouScreen.kt`, `Theme.kt` (five palettes, animated fields, buttons and cards), `Store.kt` (on-device persistence), `UpdateManager.kt`, generated `Foods.kt` |
 | `android/` | Legacy WebView wrapper (v1.1.1) around the web build |
 | `KCAL-native.apk`, `KCAL.apk` | Prebuilt APKs at the repo root |
 | `manifest.webmanifest`, `icon.svg` | Installable PWA metadata |

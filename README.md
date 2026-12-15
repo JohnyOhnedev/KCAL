@@ -1,50 +1,94 @@
 # KCAL — Kerala Calorie Tracker
 
-A free, mobile-first calorie tracker built for Kerala food. No subscription, no paywalled database, no accounts — everything is stored only on your phone.
+A free, mobile-first calorie tracker built for Kerala food. No subscription, no paywalled database, no accounts — your data never leaves your phone.
+
+KCAL ships in two builds from one food database: a **native Android app** (Kotlin + Jetpack Compose, the current primary build) and the original **web/PWA app** — plus a legacy WebView APK kept for the web build's barcode lookup.
+
+> **Current version: v1.4.1** (versionCode 8, on `main`) · **Latest published release: [v1.4.1](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.4.1)** · **1,658 foods** · Android 7.0+ (minSdk 24)
+
+## What's new in v1.4.x
+
+- **v1.4.1** — **+1,090 foods (1,658 total)**: an expanded pantry across Indian breakfasts and regional thalis, biriyanis, Mexican/Latin street food, East & South-East Asian dishes, European classics, Mediterranean & Middle Eastern plates, plus healthy bowls, salads, drinks and desserts, with new **Bakery**, **Salads** and **Grill** categories. Fasting and sleep cards fixed and rebuilt on local Compose state: 12–24h fast-goal chips (12/14/16/18/20/24h) that respond instantly, live timer with time-left and "ends at" time, a native sleep time-picker dialog, 42 achievements, faster screen transitions and nav animation, boot-proofing, and the Biriyani category synced across builds.
+- **v1.4.0** — +126 foods (568 total) with new **Biriyani** and **Arabic** categories and more Kerala classics; fast tween screen transitions with no ghosted double-exposed screens; redesigned goal steppers (label on top, big value below, −/+ grouped on the right); static ambient glows and capped stagger animations for smoother scrolling.
 
 ## What's inside
 
-- **265 foods from Kerala and the world** with per-serving calories and full macros (protein, carbs, fat, fibre, sugar, sodium): puttu & kadala curry, matta rice, meen mulakittathu, pazham pori, karimeen, duck roast — plus butter chicken, every kind of biryani, ramen, sushi, burritos, burgers, pad thai, bibimbap, desserts, fruits, soups and seafood, each with its native name.
-- **Personalised “For tomorrow” coach** — reads what you actually ate (top food, protein %, fibre, sugar, sodium, fried-food count, fruit/greens, water, sleep) and writes a motivation message plus one concrete next-day tip, with achievement/watch badges.
-- **Liquid tab bar** — the active pill stretches like liquid between tabs while a droplet arcs across, Apple-style.
-- **Flowing wave background** — PSP-XMB-inspired sine ribbons in leaf-green and turmeric drift behind the glass (canvas, 60/120Hz-identical motion, pauses when hidden).
-- **Today dashboard** — animated goal ring, five macro bars (protein/carbs/fat/fibre/sugar), a water tracker with a living glass showing **glasses, ml and litres**, a sleep card (bedtime, wake time, quality), and meals grouped by Breakfast / Lunch / Evening / Dinner.
-- **Foods browser** — search by name or native script, cuisine chips, portion sizes (½–2 servings), macros on every card, and **"My own food"** — manually add anything with serving, calories, all macros and a category; deletable any time.
-- **Progress** — 7-day calorie chart, last-7-nights sleep chart, daily balance with sodium, and gentle insights instead of guilt trips.
-- **Dark-first liquid glass** — Apple's Liquid Glass-inspired translucent materials in a deep leaf-green dark theme (light theme available in *You*), specular highlights, drifting colour blobs, spring-physics sheets and tab animations.
-- **120Hz / low-end Android friendly** — animations use only transform + opacity, backdrop blur is modest, periodic shine repaints were removed, long food lists use `content-visibility`, and list rendering is single-pass string HTML.
+- **1,658 foods in 27 categories** with per-serving calories and full macros (protein, carbs, fat, fibre, sugar, sodium): puttu & kadala curry, matta rice, meen mulakittathu, pazham pori, karimeen, duck roast — 44 biriyanis (Thalassery, Kozhikode beef, Hyderabadi, Kolkata, Kacchi, Sindhi…), 36 Arabic dishes (mandhi, madhoodh, kabsa, Al Faham, shawarma…), pan-Indian favourites, butter chicken, ramen, sushi, burritos, burgers, pad thai, bibimbap, birria tacos, mole poblano, xiaolongbao, tonkotsu ramen, paella, moussaka, kebabs and grill plates, healthy bowls, salads, desserts, fruits, soups and seafood, each with its native name.
+- **Today dashboard** — eaten/left hero stat, five macro tiles (protein/carbs/fat/fibre/sugar) with % of goal, a water tracker with a living glass showing **glasses, ml and litres** (glass size adjustable), meals grouped by Breakfast / Lunch / Evening / Dinner, and a personalised **"For tomorrow" coach** that reads what you actually ate (top food, protein %, fibre, sugar, sodium, fried-food count, fruit/greens, water, sleep) and writes a motivation message plus one concrete next-day tip.
+- **Fasting card** — pick a 12–24h window, live elapsed timer, progress bar with time remaining and the clock time your fast ends, then "End fast & log"; your last fast is always one tap away.
+- **Sleep card** — bedtime and wake-up via a native time-picker (steppers in the web build), duration vs your goal, and a 1–5 quality rating (Rough → Deep).
+- **Foods browser** — search by name or native script (English or Malayalam), category chips, sorting (default, kcal ↑/↓, protein), favourites, portion chips (½–2 servings), gram weighing with per-100g values, %‑of-goal macros in the detail sheet, and **"My own food"** — manually add or edit anything with serving, grams, calories, all macros and a category; deletable any time.
+- **Progress** — 7-day calorie chart, weight trend, last-7-nights sleep chart, daily balance with sodium, gentle insights instead of guilt trips, and **42 achievements** (streaks, protein/water/sleep goals, fast milestones, variety and logging records).
+- **You** — Mifflin–St Jeor BMR/TDEE calculator (age, height, weight, target weight) with **cut / maintain / bulk** plans in kcal/day and kg/week plus a target-weight ETA, recommended water by body weight (35 ml/kg), daily-calorie/sleep/water goals, data export, and a true-zero reset. Your data never leaves this phone.
+- **Obsidian liquid-glass design** — near-black glass theme with translucent cards, a floating pill tab bar with a slippery sliding droplet indicator (velocity-based stretch/squash) and a live daily mini bar, bundled Fraunces/Manrope typography (no runtime font downloads), and fast shared-axis screen transitions (~300 ms so taps feel instant).
+- **In-app auto-updater (native)** — checks the public `JohnyOhnedev/KCAL-updates` releases-only mirror (this source repo is private), downloads with progress, verifies the SHA-256 checksum **and** signing certificate, then launches the Android installer. No browser, no manual APK hunting.
+- **Barcode lookup (web/WebView builds)** — type or scan a barcode and pull nutrition from Open Food Facts — the one feature that needs the internet (and camera) in the web build.
+- **120Hz / low-end Android friendly** — animations use only transform + opacity, the nav indicator moves in the draw phase (no per-frame relayout), ambient glows are static, and list rendering is kept cheap so scrolling stays fluid.
 
-## Run it on your phone
+## Get the app on your phone
+
+### Native Android app (recommended)
+
+This repo is **private**, and GitHub Pages for private repos needs a paid plan — so the phone route is the release download (log in to GitHub in your phone browser first):
+
+1. Open the [latest release](https://github.com/JohnyOhnedev/KCAL/releases/latest) on your phone browser.
+2. Download **`KCAL-native.apk`** and allow installs from your browser/files when Android asks.
+3. Tap to install. It's the same package (`com.johnyohnedev.kcal`) as the old WebView build, so it replaces it — but the native app has its own on-device data store and starts at a true zero.
+4. After that, updates arrive **inside the app** (You tab → App updates): verified download, one tap to install.
+
+### Web app (no install)
 
 ```bash
 # from this folder
 python -m http.server 8000
 ```
 
-Then open `http://<your-computer-ip>:8000` on your phone (same Wi-Fi), and use **Add to Home Screen** to install it like an app.
+Then open `http://<your-computer-ip>:8000` on your phone (same Wi-Fi) and use **Add to Home Screen** to install it like an app — or just open `index.html` in any browser. It works offline-first with no build step, and everything is stored only on that phone (`localStorage`).
 
-Or just open `index.html` in any browser — it works offline-first with no build step.
+## Build from source
 
-## Get the app on your phone
+**Native Android app** (current build, v1.4.1) — prerequisites: JDK 17 + Android SDK 34.
 
-This repo is **private**, and GitHub Pages for private repos needs a paid plan — so the phone route is the release download:
+```powershell
+cd android-native
+powershell -File .\build-apk.ps1
+# or: .\gradlew.bat assembleDebug
+# APK: app\build\outputs\apk\debug\app-debug.apk, copied to ..\KCAL-native.apk
+```
 
-1. On your phone browser, log in to GitHub and open the [v1.0.0 release](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.0.0).
-2. Download **`kcal-app.zip`**, unzip it, and open `index.html` in Chrome.
-3. Use Chrome's **⋮ → Add to Home screen** to pin it with the KCAL icon.
+After editing the food database, regenerate the native list (`data.js` is the single source of truth):
 
-(Or serve this folder with `python -m http.server 8000` and open your PC's IP on the phone, per above. Your data stays only on that phone either way.)
+```bash
+python android-native/tools/generate_foods.py
+```
+
+The expanded pantry (+1,090 foods) is generated into the marked block at the end of `data.js` by `android-native/tools/expand_foods.py` (with drop-in packs in `android-native/tools/packs/`); `tools/check_packs.py` validates it against the hand-curated core before you expand and regenerate:
+
+```bash
+python android-native/tools/check_packs.py   # validate against the core database
+python android-native/tools/expand_foods.py  # regenerate the expanded block in data.js
+python android-native/tools/generate_foods.py
+```
+
+**Web app** — no build step: serve this folder (above) or open `index.html`.
+
+**Legacy WebView APK** (`android/`, v1.1.1) — a thin native shell around the web build; see `android/README.md`. Run `sync-web.ps1` after changing the web files, then rebuild.
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `index.html`, `style.css`, `app.js` | Web/PWA app screens, glass design system, and logic (also the WebView build's source) |
+| `data.js` | Food database — **1,658 foods** (568 hand-curated core + 1,090 generated expanded pantry), the single source of truth for every build; add your own foods here |
+| `android-native/` | Native Kotlin + Jetpack Compose app (current primary build) — `MainActivity.kt` (Today/Foods/Progress/You, fasting, sleep), `FoodsScreen.kt`, `ProgressScreen.kt`, `YouScreen.kt`, `Store.kt` (on-device persistence), `UpdateManager.kt`, generated `Foods.kt` |
+| `android/` | Legacy WebView wrapper (v1.1.1) around the web build |
+| `KCAL-native.apk`, `KCAL.apk` | Prebuilt APKs at the repo root |
+| `manifest.webmanifest`, `icon.svg` | Installable PWA metadata |
 
 ## Notes on accuracy
 
-Values in `data.js` are per typical home serving, compiled from standard Indian food composition ranges adjusted for home recipes (coconut-heavy curries, coconut oil frying, jaggery sweets). Treat them as honest estimates — a home appam varies, like all good appams.
+Values in `data.js` are per typical home serving, compiled from standard Indian food composition ranges (IFCT-style) adjusted for home recipes (coconut-heavy curries, coconut oil frying, jaggery sweets). Expanded-pantry entries are estimated from per-100g nutrition profiles scaled to the serving weight. Treat them as honest estimates — a home appam varies, like all good appams, easily ±15% by oil and portion. Weigh food in grams for the closest tracking.
 
-## Files
+## Privacy
 
-| File | Purpose |
-| --- | --- |
-| `index.html` | App screens & structure |
-| `style.css` | Liquid-glass design system & animations |
-| `data.js` | Kerala food database — add your own foods here |
-| `app.js` | App logic, localStorage persistence |
-| `manifest.webmanifest`, `icon.svg` | Installable PWA metadata |
+No accounts, no tracking, no ads. The native app stores everything on-device (SharedPreferences/JSON); the web app uses `localStorage`. The only network calls are the native app's verified update check and, in the web build, barcode lookups against Open Food Facts.

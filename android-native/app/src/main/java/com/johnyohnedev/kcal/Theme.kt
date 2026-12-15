@@ -150,7 +150,7 @@ val FoodEmoji = mapOf(
     "Bakery" to "🥐", "Salads" to "🥗", "Grill" to "🍖", "South East Asian" to "🍜", "Latin American" to "🫔"
 )
 
-val CATS = listOf("All", "Favourites", "Breakfast", "Lunch", "Biriyani", "Arabic", "Snacks", "Drinks", "Dinner", "Indian", "Italian", "Japanese", "Chinese", "Mexican", "American", "Middle Eastern", "Thai", "Korean", "Mediterranean", "European", "African", "Soups", "Seafood", "Healthy", "Fruits", "Desserts", "Bakery", "Salads", "Grill", "South East Asian", "Latin American", "Mine")
+val CATS = listOf("All", "Favourites", "Breakfast", "Lunch", "Biriyani", "Arabic", "Snacks", "Drinks", "Dinner", "Indian", "Italian", "Japanese", "Chinese", "Mexican", "American", "Middle Eastern", "Thai", "Korean", "Mediterranean", "European", "African", "Soups", "Seafood", "Healthy", "Fruits", "Desserts", "Bakery", "Salads", "Grill", "Mine")
 val MEALS = listOf("Breakfast", "Lunch", "Evening", "Dinner")
 
 fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()

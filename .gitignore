@@ -1,3 +1,4 @@
 .git/
 *.zip
 kcal-debug.apk
+__pycache__/

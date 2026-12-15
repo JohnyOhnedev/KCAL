@@ -25,11 +25,15 @@ Then open `http://<your-computer-ip>:8000` on your phone (same Wi-Fi), and use *
 
 Or just open `index.html` in any browser — it works offline-first with no build step.
 
-## Install on your phone (recommended)
+## Get the app on your phone
 
-Open **[https://johnyohnedev.github.io/KCAL/](https://johnyohnedev.github.io/KCAL/)** in your phone browser, then **Add to Home Screen** (Chrome: ⋮ menu → *Add to Home screen* / *Install app*). KCAL installs with its own icon and opens full-screen like a native app. Your data stays only on that phone.
+This repo is **private**, and GitHub Pages for private repos needs a paid plan — so the phone route is the release download:
 
-A downloadable copy of the app (`kcal-app.zip`) is also attached to the [v1.0.0 release](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.0.0).
+1. On your phone browser, log in to GitHub and open the [v1.0.0 release](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.0.0).
+2. Download **`kcal-app.zip`**, unzip it, and open `index.html` in Chrome.
+3. Use Chrome's **⋮ → Add to Home screen** to pin it with the KCAL icon.
+
+(Or serve this folder with `python -m http.server 8000` and open your PC's IP on the phone, per above. Your data stays only on that phone either way.)
 
 ## Notes on accuracy
 

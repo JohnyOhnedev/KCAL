@@ -232,9 +232,10 @@ fun ProgressScreen(store: Store, version: Int = 0) {
                 ) {
                     Text("${fmt(t.kcal)} kcal today · ${fmt(t.sodium)} mg sodium", style = MaterialTheme.typography.bodySmall, color = Turmeric, fontWeight = FontWeight.Bold)
                 }
-                MacroBar("Protein", t.p, (store.goal * 0.18 / 4).roundToInt(), "g", Leaf)
-                MacroBar("Carbs", t.c, (store.goal * 0.5 / 4).roundToInt(), "g", Turmeric)
-                MacroBar("Fat", t.f, (store.goal * 0.32 / 9).roundToInt(), "g", Clay)
+                val macroGoal = macroTargets(store)
+                MacroBar("Protein", t.p, macroGoal.first, "g", Leaf)
+                MacroBar("Carbs", t.c, macroGoal.second, "g", Turmeric)
+                MacroBar("Fat", t.f, macroGoal.third, "g", Clay)
                 MacroBar("Fibre", t.fibre, 28, "g", Color(0xFF63B7C9))
                 MacroBar("Sugar", t.sugar, 50, "g", Color(0xFFE0708A))
             }
@@ -251,7 +252,7 @@ private fun AchievementsCard(store: Store) {
     val allDays = dayLogs
     val totalItems = store.logs.size
     val loggedDays = dayLogs.size
-    val proteinGoal = (store.goal * 0.18 / 4).roundToInt()
+    val proteinGoal = macroTargets(store).first
     val proteinDays = dayLogs.count { totalsOf(it).p >= proteinGoal }
     val hydrationDays = store.water.values.count { it >= store.waterGoal }
     val sleepDays = store.sleep.values.count { sleepMinutes(it.bed, it.wake) >= store.sleepGoalH * 60 }

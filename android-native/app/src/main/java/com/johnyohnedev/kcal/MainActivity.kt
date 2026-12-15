@@ -459,9 +459,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
     val greeting = when { hour < 5 -> "രാത്രി വന്ദനം"; hour < 12 -> "സുപ്രഭാതം"; hour < 17 -> "ഉച്ചവന്ദനം"; else -> "ശുഭ സന്ധ്യ" }
     val dateText = SimpleDateFormat("EEEE, d MMMM", Locale("en", "IN")).format(java.util.Date())
     val streak = streakDays(store)
-    val proteinGoal = (store.goal * 0.18 / 4).roundToInt()
-    val carbGoal = (store.goal * 0.50 / 4).roundToInt()
-    val fatGoal = (store.goal * 0.32 / 9).roundToInt()
+    val (proteinGoal, carbGoal, fatGoal) = remember(version, store.goal, store.proteinGoal, store.carbGoal, store.fatGoal) { macroTargets(store) }
     val allFoods = store.allFoods()
 
     val (motivTitle, motivText, motivTip) = remember(logs.size, t.kcal, t.sugar, t.p) {

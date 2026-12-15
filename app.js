@@ -7,7 +7,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const fmt = n => Math.round(n).toLocaleString("en-IN");
 const KEY = "kcal-v1";
-const APP_VERSION = "1.1.1";
+const APP_VERSION = "1.1.2";
 const iso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const todayISO = () => iso(new Date());
 const addDays = (base,n) => { const d=new Date(base); d.setDate(d.getDate()+n); return d; };
@@ -25,6 +25,7 @@ let state;
 try{ state = JSON.parse(localStorage.getItem(KEY)) || null; }catch(e){ state=null; }
 if(!state || typeof state!=="object"){
   state = { goal:2000, waterGoal:8, sleepGoalH:8, theme:"dark", name:"", water:{}, logs:{}, custom:[], favs:[], glassMl:250, history:{}, sleep:{}, schemaVersion:2,
+    proteinGoal:0, carbGoal:0, fatGoal:0,
     body:{sex:"male", age:24, height:175, weight:70, activity:"1.55", pace:"500", goal:"maintain"},
     weights:{}, fast:null, fastLog:[] };
 }
@@ -46,6 +47,9 @@ if(!state.glassMl) state.glassMl = 250;
 if(!("fast" in state)) state.fast = null;
 if(!state.fastLog) state.fastLog = [];
 if(!state.fastGoalH) state.fastGoalH = 16;
+if(typeof state.proteinGoal!=="number") state.proteinGoal = 0;
+if(typeof state.carbGoal!=="number") state.carbGoal = 0;
+if(typeof state.fatGoal!=="number") state.fatGoal = 0;
 const THEMES = ["dark","light","midnight","forest","ember"];
 if(!THEMES.includes(state.theme)) state.theme = "dark";
 const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} };
@@ -57,6 +61,14 @@ if(!window.KCAL_MEALS) window.KCAL_MEALS = ["Breakfast","Lunch","Evening","Dinne
 if(!window.KCAL_TONES) window.KCAL_TONES = [{bg:"#E7D9BE",fg:"#6B4F1D"}];
 const allFoods = () => window.KCAL_FOODS.concat(state.custom);
 const todayLogs = () => state.logs[todayISO()] || [];
+/* Macro targets: weight-based plan values after “Use recommended”, else the default calorie split. */
+function macroTargets(){
+  return {
+    p: state.proteinGoal>0 ? state.proteinGoal : Math.round(state.goal*0.18/4),
+    c: state.carbGoal>0 ? state.carbGoal : Math.round(state.goal*0.50/4),
+    f: state.fatGoal>0 ? state.fatGoal : Math.round(state.goal*0.32/9)
+  };
+}
 
 /* ── Toast ─────────────────────────────────────────────── */
 let userGestured=false;
@@ -184,10 +196,11 @@ function animateNumber(el, to){
   requestAnimationFrame(step);
 }
 function macroRows(el, t, compact){
+  const mt=macroTargets();
   const rows=[
-    ["Protein", t.p, Math.round(state.goal*0.18/4), "p", "g"],
-    ["Carbs",   t.c, Math.round(state.goal*0.50/4), "c", "g"],
-    ["Fat",     t.f, Math.round(state.goal*0.32/9), "f", "g"],
+    ["Protein", t.p, mt.p, "p", "g"],
+    ["Carbs",   t.c, mt.c, "c", "g"],
+    ["Fat",     t.f, mt.f, "f", "g"],
     ["Fibre",   t.fibre, 28, "fibre", "g"],
     ["Sugar",   t.sugar, 50, "sugar", "g"]
   ];
@@ -223,7 +236,7 @@ function renderWeekStrip(){
 }
 /* ── Personalised motivation, read from today's actual food ── */
 function buildMotivation(list, t){
-  const proteinGoal = Math.round(state.goal*0.18/4);
+  const proteinGoal = macroTargets().p;
   const badges=[];
   if(!list.length){
     return { title:"A blank banana leaf", badges:[],
@@ -857,9 +870,10 @@ function openSheet(food){
 function paintSheetControls(){
   if(!sheetFood) return;
   const f=sheetFood, g=v=>Math.round((v||0)*sheetQty);
+  const mt=macroTargets();
   $("#sheetMacros").innerHTML=[
-    ["Calories", fmt(f.kcal*sheetQty)+" kcal"],["Protein", g(f.p)+" g · "+Math.round((f.p||0)*sheetQty/(state.goal*0.18/4)*100)+"%"],["Carbs", g(f.c)+" g · "+Math.round((f.c||0)*sheetQty/(state.goal*0.5/4)*100)+"%"],
-    ["Fat", g(f.f)+" g · "+Math.round((f.f||0)*sheetQty/(state.goal*0.32/9)*100)+"%"],["Fibre", g(f.fibre)+" g"],["Sugar", g(f.sugar)+" g"],
+    ["Calories", fmt(f.kcal*sheetQty)+" kcal"],["Protein", g(f.p)+" g · "+Math.round((f.p||0)*sheetQty/mt.p*100)+"%"],["Carbs", g(f.c)+" g · "+Math.round((f.c||0)*sheetQty/mt.c*100)+"%"],
+    ["Fat", g(f.f)+" g · "+Math.round((f.f||0)*sheetQty/mt.f*100)+"%"],["Fibre", g(f.fibre)+" g"],["Sugar", g(f.sugar)+" g"],
     ["Sodium", fmt((f.sodium||0)*sheetQty)+" mg"],["Per serving", f.serving.split("·")[0].trim()],["Category", f.cat]
   ].map(([k,v])=>`<div><strong>${esc(String(v))}</strong><small>${esc(k)}</small></div>`).join("");
   const perEl=$("#sheetPer100");
@@ -1052,7 +1066,7 @@ function renderAchievements(){
   const allEntries=dayLogs.flat();
   const totalItems=allEntries.length;
   const loggedDays=dayLogs.length;
-  const proteinGoal=Math.round(state.goal*0.18/4);
+  const proteinGoal=macroTargets().p;
   const proteinDays=dayLogs.filter(d=>totals(d).p>=proteinGoal).length;
   const hydrationDays=Object.values(state.water||{}).filter(g=>g>=state.waterGoal).length;
   const sleepDays=Object.values(state.sleep||{}).filter(s=>sleepMinutes(s.bed,s.wake)>=state.sleepGoalH*60).length;
@@ -1153,10 +1167,11 @@ function renderProgress(){
   if(!t.kcal){
     $("#progressMacros").innerHTML=`<div class="macro-empty"><b>Nothing logged yet today</b>Your protein, fibre, sugar and sodium balance will appear here as you eat.</div>`;
   } else {
+    const mt=macroTargets();
     const rows=[
-      ["Protein", t.p, Math.round(state.goal*0.18/4), "p","g"],
-      ["Carbs", t.c, Math.round(state.goal*0.5/4), "c","g"],
-      ["Fat", t.f, Math.round(state.goal*0.32/9), "f","g"],
+      ["Protein", t.p, mt.p, "p","g"],
+      ["Carbs", t.c, mt.c, "c","g"],
+      ["Fat", t.f, mt.f, "f","g"],
       ["Fibre", t.fibre, 28, "fibre","g"],
       ["Sugar", t.sugar, 50, "sugar","g"]
     ];
@@ -1175,7 +1190,7 @@ function renderProgress(){
   let title="Your Kerala thali tip",
       text="Aim for half vegetables, a quarter matta rice, a quarter protein — like a good sadhya plate, just smaller.";
   const lastSleep=state.sleep[todayISO()];
-  if(t.p < state.goal*0.18/4*0.6 && t.kcal>400){
+  if(t.p < macroTargets().p*0.6 && t.kcal>400){
     title="A little more protein today?";
     text="Protein is running low. Add an egg curry, a piece of fish, or a handful of kadala — your late-evening hunger will thank you.";
   } else if(lastSleep && sleepMinutes(lastSleep.bed,lastSleep.wake) < state.sleepGoalH*60-45){
@@ -1258,10 +1273,13 @@ function calcPlan(){
   const weeklyRate = b.goal==="cut" ? -(pace/7700*7) : b.goal==="bulk" ? (surplus/7700*7) : 0;
   const etaWeeks = weeklyRate && ((weeklyRate<0 && targetW<w) || (weeklyRate>0 && targetW>w))
     ? Math.abs(w-targetW)/Math.abs(weeklyRate) : null;
+  const protein=Math.round(w*perKg),
+        fat=Math.round(target*0.25/9),
+        carb=Math.max(0,Math.round((target-protein*4-fat*9)/4));
   return { sex, age, h, w, mult, pace, surplus, floor, clamped,
     bmr:Math.round(bmr), tdee:Math.round(tdee),
     cut:Math.max(floor,Math.round(cutRaw)), bulk:Math.round(bulkRaw),
-    target, protein:Math.round(w*perKg), perKg,
+    target, protein, carb, fat, perKg,
     waterMl:Math.round(w*35), glasses:Math.max(3, Math.min(14, Math.round(w*35/(state.glassMl||250)))),
     targetW, weeklyRate:Math.round(weeklyRate*100)/100, etaWeeks };
 }
@@ -1274,13 +1292,15 @@ function paintPlan(){
   $("#planTdee").textContent=fmt(p.tdee);
   $("#planTarget").textContent=fmt(p.target);
   $("#planProtein").textContent=fmt(p.protein)+" g";
+  $("#planCarbs").textContent=fmt(p.carb)+" g";
+  $("#planFat").textContent=fmt(p.fat)+" g";
   $("#planCut").textContent=fmt(p.cut)+" kcal";
   $("#planBulk").textContent=fmt(p.bulk)+" kcal";
   $("#planWater").textContent=(p.waterMl/1000).toFixed(2).replace(/\.?0+$/,"")+" L · "+p.glasses+" glasses";
   $("#planChange").textContent =
     `To cut: eat ${fmt(p.tdee)} − ${fmt(p.pace)} = ${fmt(p.cut)} kcal/day ≈ −${(p.pace/7700*7).toFixed(2)} kg/week. ` +
     `To bulk: ${fmt(p.tdee)} + ${fmt(p.surplus)} = ${fmt(p.bulk)} kcal/day ≈ +${(p.surplus/7700*7).toFixed(2)} kg/week. ` +
-    `Protein at ${p.perKg} g/kg body weight protects muscle while cutting. (≈7700 kcal ≈ 1 kg — an estimate, trends matter.) ` +
+    `Protein at ${p.perKg} g/kg body weight protects muscle while cutting; fat is 25% of target calories and carbs fill the rest. “Use recommended” sets all four goals. (≈7700 kcal ≈ 1 kg — an estimate, trends matter.) ` +
     `Water for ${p.w} kg: ${p.waterMl} ml/day ≈ ${p.glasses} glasses — tapping “Use recommended” sets that as your water goal too. ` +
     (p.etaWeeks
       ? `Goal ${p.targetW} kg: ~${Math.round(p.etaWeeks)} weeks at ${p.weeklyRate} kg/week → around ${addDays(new Date(), Math.round(p.etaWeeks*7)).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}.`
@@ -1306,8 +1326,10 @@ $("#bodySexM").addEventListener("click",()=>{ state.body.sex="male"; bodyChanged
 $("#bodySexF").addEventListener("click",()=>{ state.body.sex="female"; bodyChanged(); });
 $$("#bodyGoalSeg button").forEach(x=>x.addEventListener("click",()=>{ state.body.goal=x.dataset.goal; bodyChanged(); }));
 $("#applyPlanBtn").addEventListener("click",()=>{
-  const p=calcPlan(); state.goal=p.target; state.waterGoal=p.glasses; save(); paintProfile(); renderAll();
-  toast(`Goal: ${fmt(p.target)} kcal · Water: ${p.glasses} glasses (${(p.waterMl/1000).toFixed(2)} L)`);
+  const p=calcPlan(); state.goal=p.target; state.waterGoal=p.glasses;
+  state.proteinGoal=p.protein; state.carbGoal=p.carb; state.fatGoal=p.fat;
+  save(); paintProfile(); renderAll(); paintPlan();
+  toast(`Goal: ${fmt(p.target)} kcal · P ${p.protein}g · C ${p.carb}g · F ${p.fat}g`);
 });
 $("#logWeightBtn").addEventListener("click",()=>{
   const w=parseFloat($("#bodyWeight").value);
@@ -1381,8 +1403,8 @@ function paintProfile(){
   paintUpdateStatus();
 }
 $("#nameInput").addEventListener("input",e=>{ state.name=e.target.value.trim(); save(); paintHeader(); });
-$("#goalMinus").addEventListener("click",()=>{ state.goal=Math.max(1200,state.goal-100); save(); paintProfile(); renderAll(); });
-$("#goalPlus").addEventListener("click",()=>{ state.goal=Math.min(3500,state.goal+100); save(); paintProfile(); renderAll(); });
+$("#goalMinus").addEventListener("click",()=>{ state.goal=Math.max(1200,state.goal-100); state.proteinGoal=0; state.carbGoal=0; state.fatGoal=0; save(); paintProfile(); renderAll(); paintPlan(); });
+$("#goalPlus").addEventListener("click",()=>{ state.goal=Math.min(3500,state.goal+100); state.proteinGoal=0; state.carbGoal=0; state.fatGoal=0; save(); paintProfile(); renderAll(); paintPlan(); });
 $("#waterGoalMinus").addEventListener("click",()=>{ state.waterGoal=Math.max(3,state.waterGoal-1); save(); paintProfile(); paintWater(); });
 $("#waterGoalPlus").addEventListener("click",()=>{ state.waterGoal=Math.min(14,state.waterGoal+1); save(); paintProfile(); paintWater(); });
 $("#glassMinus").addEventListener("click",()=>{ state.glassMl=Math.max(150,(state.glassMl||250)-50); save(); paintProfile(); paintWater(); paintPlan(); });

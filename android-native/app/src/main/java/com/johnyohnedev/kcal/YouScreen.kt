@@ -57,7 +57,7 @@ import kotlin.math.roundToInt
 
 data class Plan(
     val bmr: Int, val tdee: Int, val cut: Int, val bulk: Int, val target: Int,
-    val protein: Int, val perKg: Double, val waterMl: Int, val glasses: Int,
+    val protein: Int, val carb: Int, val fat: Int, val perKg: Double, val waterMl: Int, val glasses: Int,
     val targetW: Double, val weeklyRate: Double, val etaWeeks: Double?,
     val surplus: Int, val w: Double, val pace: Int
 )
@@ -78,9 +78,12 @@ fun calcPlan(
     val rate = when (goal) { "cut" -> -(pace / 7700.0 * 7); "bulk" -> surplus / 7700.0 * 7; else -> 0.0 }
     val eta = if (rate != 0.0 && ((rate < 0 && targetW < w) || (rate > 0 && targetW > w)))
         kotlin.math.abs(w - targetW) / kotlin.math.abs(rate) else null
+    val protein = (w * perKg).roundToInt()
+    val fat = (target * 0.25 / 9).roundToInt()
+    val carb = max(0.0, (target - protein * 4.0 - fat * 9.0) / 4.0).roundToInt()
     return Plan(
         bmr.roundToInt(), tdee.roundToInt(), max(floor, cutRaw.roundToInt()), bulkRaw.roundToInt(),
-        target.roundToInt(), (w * perKg).roundToInt(), perKg,
+        target.roundToInt(), protein, carb, fat, perKg,
         (w * 35).roundToInt(), max(3, minOf(14, (w * 35 / glassMl).roundToInt())),
         targetW, (rate * 100).roundToInt() / 100.0, eta, surplus, w, pace
     )
@@ -173,8 +176,8 @@ fun YouScreen(store: Store, updater: UpdateController, refresh: () -> Unit) {
             Eyebrow("Profile & goals")
             KcalField(name, { name = it; store.name = it; store.save() }, label = "Your name", modifier = Modifier.fillMaxWidth())
             StepperRow("Daily goal", "kcal / day", fmtI(goal),
-                { goal = max(1200, goal - 100); store.goal = goal; store.save(); refresh() },
-                { goal = minOf(3500, goal + 100); store.goal = goal; store.save(); refresh() },
+                { goal = max(1200, goal - 100); store.goal = goal; store.proteinGoal = 0; store.carbGoal = 0; store.fatGoal = 0; store.save(); refresh() },
+                { goal = minOf(3500, goal + 100); store.goal = goal; store.proteinGoal = 0; store.carbGoal = 0; store.fatGoal = 0; store.save(); refresh() },
                 accent = Turmeric)
             StepperRow("Water goal", "glasses / day", "$waterGoal",
                 { waterGoal = max(3, waterGoal - 1); store.waterGoal = waterGoal; store.save(); refresh() },
@@ -232,6 +235,8 @@ fun YouScreen(store: Store, updater: UpdateController, refresh: () -> Unit) {
                 "Maintenance" to fmtI(plan.tdee),
                 "Your target" to fmtI(plan.target),
                 "Protein / day" to "${plan.protein} g",
+                "Carbs / day" to "${plan.carb} g",
+                "Fat / day" to "${plan.fat} g",
                 "To cut" to "${fmtI(plan.cut)} kcal",
                 "To bulk" to "${fmtI(plan.bulk)} kcal"
             )
@@ -241,7 +246,9 @@ fun YouScreen(store: Store, updater: UpdateController, refresh: () -> Unit) {
                     1 -> Cream
                     2 -> Leaf
                     3 -> Leaf
-                    4 -> Clay
+                    4 -> Turmeric
+                    5 -> Clay
+                    6 -> Clay
                     else -> Water
                 }
             }
@@ -286,9 +293,10 @@ fun YouScreen(store: Store, updater: UpdateController, refresh: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PrimaryPill("Use recommended", onClick = {
                     store.goal = plan.target; store.waterGoal = plan.glasses
+                    store.proteinGoal = plan.protein; store.carbGoal = plan.carb; store.fatGoal = plan.fat
                     goal = plan.target; waterGoal = plan.glasses
                     persistBody(); refresh()
-                    toast(ctx, "Goal: ${fmtI(plan.target)} kcal · Water: ${plan.glasses} glasses")
+                    toast(ctx, "Goal: ${fmtI(plan.target)} kcal · P ${plan.protein}g · C ${plan.carb}g · F ${plan.fat}g")
                 }, modifier = Modifier.weight(1f), bg = Cream, fg = Ink, fontSize = 13)
                 GhostPill("Save weight", onClick = {
                     val wv = weightText.toDoubleOrNull()

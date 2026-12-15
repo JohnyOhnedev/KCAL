@@ -253,6 +253,7 @@ fun AddFoodDialog(
     }
     val isFav = store.favs.contains(food.id)
     val per100 = if (food.grams > 0) food.grams else 0
+    val macroGoal = macroTargets(store)
 
     fun pctOf(value: Int, goalG: Double): Int = if (goalG > 0) ((value * qty) / goalG * 100).roundToInt() else 0
 
@@ -288,9 +289,9 @@ fun AddFoodDialog(
             }
             val stats = listOf(
                 "Calories" to "${fmt(food.kcal * qty)} kcal",
-                "Protein" to "${fmt(food.p * qty)}g · ${pctOf(food.p, store.goal * 0.18 / 4)}%",
-                "Carbs" to "${fmt(food.c * qty)}g · ${pctOf(food.c, store.goal * 0.5 / 4)}%",
-                "Fat" to "${fmt(food.f * qty)}g · ${pctOf(food.f, store.goal * 0.32 / 9)}%",
+                "Protein" to "${fmt(food.p * qty)}g · ${pctOf(food.p, macroGoal.first.toDouble())}%",
+                "Carbs" to "${fmt(food.c * qty)}g · ${pctOf(food.c, macroGoal.second.toDouble())}%",
+                "Fat" to "${fmt(food.f * qty)}g · ${pctOf(food.f, macroGoal.third.toDouble())}%",
                 "Fibre" to "${fmt(food.fibre * qty)}g",
                 "Sugar" to "${fmt(food.sugar * qty)}g",
                 "Sodium" to "${fmt(food.sodium * qty)}mg",

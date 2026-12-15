@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.roundToInt
 
 data class Food(
     val id: String,
@@ -65,6 +66,14 @@ fun dateKey(offsetDays: Int = 0): String {
 
 fun todayKey(): String = dateKey(0)
 
+/** Macro targets: the weight-based plan values after “Use recommended”, else the default calorie split. */
+fun macroTargets(store: Store): Triple<Int, Int, Int> {
+    val p = if (store.proteinGoal > 0) store.proteinGoal else (store.goal * 0.18 / 4).roundToInt()
+    val c = if (store.carbGoal > 0) store.carbGoal else (store.goal * 0.50 / 4).roundToInt()
+    val f = if (store.fatGoal > 0) store.fatGoal else (store.goal * 0.32 / 9).roundToInt()
+    return Triple(p, c, f)
+}
+
 fun sleepMinutes(bed: String, wake: String): Int {
     fun mins(v: String): Int {
         val parts = v.split(":")
@@ -98,6 +107,9 @@ class Store(context: Context) {
     var fastStartMs: Long = prefs.getLong("fastStartMs", 0L)
     var fastGoalH: Int = prefs.getInt("fastGoalH", 16)
     var lastUpdateCheck: Long = prefs.getLong("lastUpdateCheck", 0L)
+    var proteinGoal: Int = prefs.getInt("proteinGoal", 0)
+    var carbGoal: Int = prefs.getInt("carbGoal", 0)
+    var fatGoal: Int = prefs.getInt("fatGoal", 0)
 
     val favs: MutableSet<String> = mutableSetOf()
     val customFoods: MutableList<Food> = mutableListOf()
@@ -224,6 +236,9 @@ class Store(context: Context) {
         root.optInt("goal", goal).let { if (it in 800..6000) goal = it }
         root.optInt("waterGoal", waterGoal).let { if (it in 1..20) waterGoal = it }
         root.optInt("glassMl", glassMl).let { if (it in 100..1000) glassMl = it }
+        root.optInt("proteinGoal", proteinGoal).let { if (it in 0..500) proteinGoal = it }
+        root.optInt("carbGoal", carbGoal).let { if (it in 0..900) carbGoal = it }
+        root.optInt("fatGoal", fatGoal).let { if (it in 0..400) fatGoal = it }
 
         save()
         return "Restored $addedLogs entr${if (addedLogs == 1) "y" else "ies"}" +
@@ -250,6 +265,9 @@ class Store(context: Context) {
         e.putLong("fastStartMs", fastStartMs)
         e.putInt("fastGoalH", fastGoalH)
         e.putLong("lastUpdateCheck", lastUpdateCheck)
+        e.putInt("proteinGoal", proteinGoal)
+        e.putInt("carbGoal", carbGoal)
+        e.putInt("fatGoal", fatGoal)
         e.putString("favs", JSONArray(favs.toList()).toString())
         e.putString("custom", JSONArray(customFoods.map { foodToJson(it) }).toString())
         e.putString("logs", JSONArray(logs.map { logToJson(it) }).toString())
@@ -268,6 +286,7 @@ class Store(context: Context) {
         val o = JSONObject()
         o.put("app", "KCAL Native"); o.put("exportedAt", todayKey()); o.put("goal", goal)
         o.put("waterGoal", waterGoal); o.put("glassMl", glassMl)
+        o.put("proteinGoal", proteinGoal); o.put("carbGoal", carbGoal); o.put("fatGoal", fatGoal)
         o.put("logs", JSONArray(logs.map { logToJson(it) }))
         o.put("custom", JSONArray(customFoods.map { foodToJson(it) }))
         return o.toString(2)

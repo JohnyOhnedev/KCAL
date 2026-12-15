@@ -4,10 +4,11 @@ A free, mobile-first calorie tracker built for Kerala food. No subscription, no 
 
 KCAL ships in two builds from one food database: a **native Android app** (Kotlin + Jetpack Compose, the current primary build) and the original **web/PWA app** — plus a legacy WebView APK kept for the web build's barcode lookup.
 
-> **Current version: v1.5.1** (versionCode 11, on `main`) · **Latest published release: [v1.5.1](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.5.1)** · **1,700 foods** · Android 7.0+ (minSdk 24)
+> **Current version: v1.5.2** (versionCode 12, on `main`) · **Latest published release: [v1.5.2](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.5.2)** · **1,700 foods** · Android 7.0+ (minSdk 24)
 
 ## What's new
 
+- **v1.5.2** — **Weight-based macros in “Your day at a glance”**: “Use recommended” now saves protein (body weight × goal rate), carbs and fat targets from your body profile, not just calories and water. The Today macro tiles, Progress bars, food-sheet percentages and achievements all use these targets. The You planner shows Carbs / day and Fat / day too. Changing the daily goal by hand returns to the default calorie split. Version bumped to **1.5.2** (versionCode 12).
 - **v1.5.1** — **Cleaner You tab and smoother motion**: the **Appearance** (themes) card and the **App updates** card now sit at the bottom of the You tab, after Export / Import / Share / Reset. The input fields were rebuilt: the old floating label drew a dark box behind Age, Height, Weight and Target weight, so the label now sits above the box with no box and no cut in the border. Every input field animates on focus (border, fill, label and icon colours, a small lift), theme chips and time-picker chips glide between states, the update card cross-fades its status, and a theme change now fades in softly while the background glow colours move to the new theme. Version bumped to **1.5.1** (versionCode 11).
 - **v1.5.0** — **Themes & polish**: five themes in one switch — Obsidian, Midnight, Forest, Ember and a warm light theme, Daylight — saved on the device and applied instantly (native app and web build). Minimal **hover and bloom** effects: tappable surfaces lift slightly and glow with a soft edge bloom on mouse/trackpad hover, with matching hover CSS in the web build. New tools: **Import backup** (merge a previous KCAL backup from a file), **Share today** (send today's summary and meals as text), and a **BMI + healthy weight range** readout in the planner. Version bumped to **1.5.0** (versionCode 10).
 - **v1.4.2** — **+42 foods (1,700 total)**, Kerala first: kothu porotta (chicken, beef, egg, veg), Malabar and wheat porotta, beef/mutton chaps, chicken perattu, kozhi mappas, duck mappas, Kottayam meen curry, netholi fry, koonthal roast, kallummakkaya curry, kakka irachi thoran, thala curry, and niche village dishes like koova puzhukku, pacha thenga chammanthi, chakkakuru thoran, kumbilappam-style treats, mutta surka, avalose unda and cherupayar kanji. UI: a one-tap **“Log again”** recent-foods strip on Today, subtle scroll parallax header, and 120Hz-friendly animations — progress bars and chart bars now scale in the draw phase (no per-frame relayout) on both the native app and the web build.
@@ -51,7 +52,7 @@ Then open `http://<your-computer-ip>:8000` on your phone (same Wi-Fi) and use **
 
 ## Build from source
 
-**Native Android app** (current build, v1.5.1) — prerequisites: JDK 17 + Android SDK 34.
+**Native Android app** (current build, v1.5.2) — prerequisites: JDK 17 + Android SDK 34.
 
 ```powershell
 cd android-native

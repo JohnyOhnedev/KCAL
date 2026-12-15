@@ -156,8 +156,8 @@
           <strong class="sleep-big" id="sleepHoursBig">—</strong>
         </div>
         <div class="sleep-times">
-          <label class="field compact"><span>Bedtime</span><input id="sleepBed" type="time" value="23:00"></label>
-          <label class="field compact"><span>Woke up</span><input id="sleepWake" type="time" value="07:00"></label>
+          <label class="field compact"><span>Bedtime</span><input id="sleepBed" type="time"></label>
+          <label class="field compact"><span>Woke up</span><input id="sleepWake" type="time"></label>
         </div>
         <p class="sheet-label" style="margin-top:14px">How did you sleep?</p>
         <div class="quality-row" id="sleepQuality">
@@ -306,6 +306,14 @@
             <span id="glassValue">250</span>
             <button id="glassPlus" aria-label="Bigger glass">+</button>
           </div>
+        </div>
+        <div class="stepper-row">
+          <div><strong>App updates</strong><small id="updateStatus">You're on KCAL v1.1.1</small></div>
+          <button class="pill-btn ghost" id="checkUpdateBtn" style="flex:none">Check</button>
+        </div>
+        <div id="updateBox" hidden>
+          <p class="sleep-meta" id="updateNotes" style="margin-top:10px"></p>
+          <a id="updateDownloadBtn" class="pill-btn" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:12px">Download update</a>
         </div>
         <div class="stepper-row">
           <div><strong>Sleep goal</strong><small>hours / night</small></div>

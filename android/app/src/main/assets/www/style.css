@@ -96,20 +96,19 @@ input,select{font-family:inherit; color:inherit; touch-action:manipulation}
 /* Colour field inside the phone — this is what the liquid glass refracts.
    Transform-only animation keeps it on the compositor. */
 .phone-bg{position:absolute; inset:-4%; z-index:0; pointer-events:none; opacity:.5;
-  filter:blur(20px) saturate(1.2); will-change:transform;
+  filter:blur(12px) saturate(1.15);
   background:
     radial-gradient(46% 30% at 12% 6%, rgba(87,167,115,.8), transparent 70%),
     radial-gradient(40% 26% at 88% 14%, rgba(243,194,102,.75), transparent 70%),
     radial-gradient(52% 34% at 82% 58%, rgba(232,168,124,.6), transparent 70%),
     radial-gradient(44% 30% at 8% 72%, rgba(46,122,82,.65), transparent 70%),
     radial-gradient(38% 24% at 55% 92%, rgba(217,142,27,.55), transparent 70%);
-  animation:bgDrift 20s ease-in-out infinite alternate}
+}
 @keyframes bgDrift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(2.5%,2%,0) scale(1.05)}}
 /* Rising bokeh particles — pure CSS, always animates */
 .bg-particles{position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none}
 .bg-particles span{position:absolute; bottom:-18px; left:var(--x); width:var(--s); height:var(--s);
   border-radius:50%; background:var(--c); opacity:0; will-change:transform,opacity;
-  box-shadow:0 0 10px var(--c);
   animation:riseParticle var(--d) linear infinite; animation-delay:var(--dl)}
 @keyframes riseParticle{
   0%{transform:translate3d(0,0,0) scale(.6); opacity:0}
@@ -139,7 +138,7 @@ input,select{font-family:inherit; color:inherit; touch-action:manipulation}
 /* ── Liquid glass material ───────────────────────────────── */
 .glass{
   position:relative; background:var(--glass); border:1px solid var(--stroke); border-radius:26px;
-  -webkit-backdrop-filter:blur(14px) saturate(1.45); backdrop-filter:blur(14px) saturate(1.45);
+  -webkit-backdrop-filter:blur(9px) saturate(1.35); backdrop-filter:blur(9px) saturate(1.35);
   box-shadow:var(--shadow); overflow:hidden;
 }
 .glass::before{ /* static specular edge — no repaint-heavy shine animation */
@@ -165,8 +164,7 @@ input,select{font-family:inherit; color:inherit; touch-action:manipulation}
 @keyframes viewNext{from{opacity:.35; transform:translate3d(30px,10px,0) scale(.985)}to{opacity:1; transform:translate3d(0,0,0) scale(1)}}
 @keyframes viewPrev{from{opacity:.35; transform:translate3d(-30px,10px,0) scale(.985)}to{opacity:1; transform:translate3d(0,0,0) scale(1)}}
 .rise{opacity:0}
-.view.active .rise{animation:rise .55s var(--spring) both, floatY 7s ease-in-out infinite;
-  animation-delay:var(--d,0s), calc(var(--d,0s) + .7s)}
+.view.active .rise{animation:rise .55s var(--spring) both; animation-delay:var(--d,0s)}
 @keyframes floatY{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-4px,0)}}
 @keyframes rise{from{opacity:0; transform:translate3d(0,16px,0) scale(.99)}
   to{opacity:1; transform:translate3d(0,0,0) scale(1)}}
@@ -326,7 +324,7 @@ input,select{font-family:inherit; color:inherit; touch-action:manipulation}
 .meal-group-head b{font-size:13px; letter-spacing:.08em; text-transform:uppercase}
 .meal-group-head span{font-size:12px; font-weight:800; color:var(--turmeric)}
 .log-item{display:flex; align-items:center; gap:12px; padding:11px 14px; margin-bottom:8px; border-radius:20px;
-  animation:itemIn .45s var(--spring) both, floatY 6.5s ease-in-out .5s infinite}
+  animation:itemIn .45s var(--spring) both}
 @keyframes itemIn{from{opacity:0; transform:translate3d(-12px,0,0) scale(.98)}to{opacity:1; transform:translate3d(0,0,0) scale(1)}}
 .log-item .li-name{font-weight:800; font-size:14.5px}
 .log-item .li-sub{font-size:12px; color:var(--ink-soft); font-weight:600}
@@ -368,12 +366,12 @@ input,select{font-family:inherit; color:inherit; touch-action:manipulation}
   box-shadow:0 8px 18px rgba(0,0,0,.35)}
 .foods-meta{display:flex; justify-content:space-between; align-items:center; margin:6px 2px 12px; font-size:12.5px; font-weight:800; color:var(--ink-soft)}
 .food-list{display:grid; gap:10px}
-.food-card{display:flex; align-items:center; gap:14px; padding:13px 15px; text-align:left; width:100%;
+.food-card{display:flex; align-items:center; gap:12px; padding:10px 12px; text-align:left; width:100%;
   border-radius:22px; transition:transform .3s var(--spring);
-  animation:itemIn .45s var(--spring) both, floatY 6.5s ease-in-out .55s infinite;
-  content-visibility:auto; contain-intrinsic-size:auto 80px}
+  animation:itemIn .45s var(--spring) both;
+  content-visibility:auto; contain-intrinsic-size:auto 74px}
 .food-card:active{transform:scale(.975)}
-.food-tile{width:52px;height:52px;flex:none;border-radius:17px; display:grid; place-items:center; padding:4px;
+.food-tile{width:48px;height:48px;flex:none;border-radius:16px; display:grid; place-items:center; padding:4px;
   font-family:"Fraunces","Noto Serif Malayalam",sans-serif; font-size:19px; font-weight:650; text-align:center; line-height:1.15;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 6px 14px rgba(0,0,0,.3)}
 .food-tile.big{width:60px;height:60px;font-size:22px;border-radius:20px}
@@ -384,9 +382,9 @@ input,select{font-family:inherit; color:inherit; touch-action:manipulation}
 .food-tile svg{position:relative}
 .food-info{min-width:0}
 .food-name{font-weight:800; font-size:15.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.food-sub{font-size:12.5px; color:var(--ink-soft); font-weight:600; margin-top:1px}
+.food-sub{font-size:12px; color:var(--ink-soft); font-weight:600; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .food-sub .ml{color:var(--turmeric); font-weight:800}
-.food-macros{font-size:11.5px; color:var(--ink-soft); font-weight:700; margin-top:3px; letter-spacing:.01em}
+.food-macros{font-size:11px; color:var(--ink-soft); font-weight:700; margin-top:2px; letter-spacing:.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .food-macros b{color:var(--ink); font-weight:800}
 .food-kcal{margin-left:auto; text-align:right; flex:none}
 .food-kcal strong{font-family:"Fraunces","Noto Serif Malayalam",serif; font-size:19px; font-weight:650}
@@ -400,8 +398,7 @@ input,select{font-family:inherit; color:inherit; touch-action:manipulation}
 
 /* ── Tab bar ─────────────────────────────────────────────── */
 .tabbar{position:absolute; left:16px; right:16px; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:30;
-  display:flex; align-items:center; justify-content:space-around; padding:10px 8px; border-radius:30px;
-  animation:floatY 8s ease-in-out infinite}
+  display:flex; align-items:center; justify-content:space-around; padding:10px 8px; border-radius:30px}
 .tab{display:flex; flex-direction:column; align-items:center; gap:3px; font-size:10.5px; font-weight:800; color:var(--ink-soft);
   padding:6px 10px; border-radius:18px; min-width:56px; position:relative; z-index:2;
   transition:transform .25s var(--spring), color .25s}

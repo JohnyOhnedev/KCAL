@@ -7,6 +7,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const fmt = n => Math.round(n).toLocaleString("en-IN");
 const KEY = "kcal-v1";
+const APP_VERSION = "1.1.1";
 const iso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const todayISO = () => iso(new Date());
 const addDays = (base,n) => { const d=new Date(base); d.setDate(d.getDate()+n); return d; };
@@ -20,32 +21,22 @@ function glyphOf(str){
 }
 
 /* ── State ─────────────────────────────────────────────── */
-function seedHistory(){
-  const seed=[1840,1625,2010,1485,1935,1760], out={};
-  seed.forEach((v,i)=>{ out[iso(addDays(new Date(), i-6))]=v; });
-  return out;
-}
-function minsToTime(mins){
-  mins=((mins%1440)+1440)%1440;
-  return String(Math.floor(mins/60)).padStart(2,"0")+":"+String(mins%60).padStart(2,"0");
-}
-function seedSleep(){
-  const rows=[[6.8,2],[7.4,4],[5.9,2],[7.9,5],[7.1,3],[8.2,5]], out={};
-  rows.forEach(([h,q],i)=>{
-    const mins=Math.round(h*60);
-    out[iso(addDays(new Date(), i-6))]={bed:minsToTime(7*60-mins), wake:"07:00", quality:q};
-  });
-  return out;
-}
 let state;
 try{ state = JSON.parse(localStorage.getItem(KEY)) || null; }catch(e){ state=null; }
 if(!state || typeof state!=="object"){
-  state = { goal:2000, waterGoal:8, sleepGoalH:8, theme:"dark", name:"", water:{}, logs:{}, custom:[], favs:[], glassMl:250, history:seedHistory(), sleep:seedSleep(),
+  state = { goal:2000, waterGoal:8, sleepGoalH:8, theme:"dark", name:"", water:{}, logs:{}, custom:[], favs:[], glassMl:250, history:{}, sleep:{}, schemaVersion:2,
     body:{sex:"male", age:24, height:175, weight:70, activity:"1.55", pace:"500", goal:"maintain"},
     weights:{}, fast:null, fastLog:[] };
 }
-if(!state.history) state.history = seedHistory();
-if(!state.sleep) state.sleep = seedSleep();
+if(!state.history) state.history = {};
+if(!state.sleep) state.sleep = {};
+/* True-zero reset (v1.1.1): wipe all demo/seeded tracking from earlier builds.
+   From now on, only real logs from the present day onward are ever stored. */
+if(!state.schemaVersion || state.schemaVersion < 2){
+  state.logs={}; state.history={}; state.sleep={}; state.water={};
+  state.weights={}; state.fast=null; state.fastLog=[]; state.custom=[]; state.favs=[];
+  state.schemaVersion=2;
+}
 if(!state.sleepGoalH) state.sleepGoalH = 8;
 if(!state.body || typeof state.body!=="object") state.body = {sex:"male", age:24, height:175, weight:70, activity:"1.55", pace:"500", goal:"maintain"};
 if(!state.weights) state.weights = {};
@@ -468,6 +459,11 @@ function sleepMinutes(bed,wake){
 const fmtDur = mins => Math.floor(mins/60)+"h " + String(mins%60).padStart(2,"0")+"m";
 const QUALITY_LABELS=["","Rough night","Light sleep","Okay sleep","Good sleep","Deep sleep"];
 function paintSleepLive(){
+  if(!$("#sleepBed").value || !$("#sleepWake").value){
+    $("#sleepHoursBig").textContent="—";
+    $("#sleepMeta").textContent="No sleep logged yet — set bedtime and wake-up, then tap Save last night.";
+    return;
+  }
   const mins=sleepMinutes($("#sleepBed").value, $("#sleepWake").value);
   $("#sleepHoursBig").textContent = fmtDur(mins);
   const goal=state.sleepGoalH*60, diff=mins-goal;
@@ -479,7 +475,8 @@ function paintSleepLive(){
 }
 function renderSleepCard(){
   const saved=state.sleep[todayISO()];
-  if(saved){ $("#sleepBed").value=saved.bed||"23:00"; $("#sleepWake").value=saved.wake||"07:00"; sleepQuality=saved.quality||3; }
+  if(saved){ $("#sleepBed").value=saved.bed||""; $("#sleepWake").value=saved.wake||""; sleepQuality=saved.quality||3; }
+  else { $("#sleepBed").value=""; $("#sleepWake").value=""; }
   $$("#sleepQuality button").forEach(b=>b.classList.toggle("sel", parseInt(b.dataset.q,10)===sleepQuality));
   paintSleepLive();
 }
@@ -490,7 +487,8 @@ $$("#sleepQuality button").forEach(b=>b.addEventListener("click",()=>{
 }));
 ["#sleepBed","#sleepWake"].forEach(sel=>$(sel).addEventListener("input",paintSleepLive));
 $("#sleepSaveBtn").addEventListener("click",()=>{
-  state.sleep[todayISO()]={bed:$("#sleepBed").value||"23:00", wake:$("#sleepWake").value||"07:00", quality:sleepQuality};
+  if(!$("#sleepBed").value || !$("#sleepWake").value){ toast("Set bedtime and wake-up time first"); return; }
+  state.sleep[todayISO()]={bed:$("#sleepBed").value, wake:$("#sleepWake").value, quality:sleepQuality};
   save(); renderSleepCard();
   toast("Sleep saved — " + fmtDur(sleepMinutes($("#sleepBed").value,$("#sleepWake").value)));
 });
@@ -1030,6 +1028,53 @@ function renderProgress(){
   $("#insightTitle").textContent=title; $("#insightText").textContent=text;
 }
 
+/* ── Update checker ────────────────────────────────────── */
+function cmpVer(a,b){
+  const pa=String(a).split(".").map(Number), pb=String(b).split(".").map(Number);
+  for(let i=0;i<Math.max(pa.length,pb.length);i++){
+    const d=(pa[i]||0)-(pb[i]||0); if(d) return d>0?1:-1;
+  }
+  return 0;
+}
+function paintUpdateStatus(){
+  const el=$("#updateStatus"); if(!el) return;
+  el.textContent = state.lastUpdateCheck
+    ? `KCAL v${APP_VERSION} · checked ${new Date(state.lastUpdateCheck).toLocaleDateString("en-IN",{day:"numeric",month:"short"})}`
+    : `You're on KCAL v${APP_VERSION}`;
+}
+$("#checkUpdateBtn").addEventListener("click",async()=>{
+  const st=$("#updateStatus"); st.textContent="Checking GitHub…";
+  try{
+    const res=await fetch("https://api.github.com/repos/JohnyOhnedev/KCAL/releases/latest",{headers:{Accept:"application/vnd.github+json"}});
+    if(!res.ok) throw new Error("http "+res.status);
+    const rel=await res.json();
+    const latest=String(rel.tag_name||"").replace(/^v/,"");
+    state.lastUpdateCheck=Date.now(); save();
+    if(cmpVer(latest,APP_VERSION)>0){
+      const apk=(rel.assets||[]).find(a=>/\.apk$/i.test(a.name));
+      $("#updateNotes").textContent=`v${latest} is available.`+(rel.body? " "+String(rel.body).slice(0,220):"");
+      const btn=$("#updateDownloadBtn");
+      btn.href=apk?apk.browser_download_url:rel.html_url;
+      btn.textContent=apk?`Download KCAL v${latest} (.apk)`:"Open release page";
+      $("#updateBox").hidden=false;
+      st.textContent=`Update available: v${latest} (you have v${APP_VERSION})`;
+      buzz(12);
+    } else {
+      $("#updateBox").hidden=true;
+      st.textContent=`You're up to date (KCAL v${APP_VERSION})`;
+      toast("You're on the latest version");
+    }
+  }catch(e){
+    state.lastUpdateCheck=Date.now(); save();
+    st.textContent="Couldn't auto-check (private repo) — you're on v"+APP_VERSION;
+    $("#updateNotes").textContent="This repo is private, so the in-app check can't read it without a GitHub login. Tap below to open the releases page in your signed-in browser.";
+    const btn=$("#updateDownloadBtn");
+    btn.href="https://github.com/JohnyOhnedev/KCAL/releases/latest";
+    btn.textContent="Open releases page";
+    $("#updateBox").hidden=false;
+  }
+});
+
 /* ── Body metrics & calorie plan (Mifflin-St Jeor) ─────── */
 function calcPlan(){
   const b=state.body||{};
@@ -1169,6 +1214,7 @@ function paintProfile(){
   $("#glassValue").textContent=state.glassMl||250;
   $("#waterGlassNote").textContent=`1 glass = ${state.glassMl||250} ml`;
   $("#sleepGoalValue").textContent=state.sleepGoalH;
+  paintUpdateStatus();
 }
 $("#nameInput").addEventListener("input",e=>{ state.name=e.target.value.trim(); save(); paintHeader(); });
 $("#goalMinus").addEventListener("click",()=>{ state.goal=Math.max(1200,state.goal-100); save(); paintProfile(); renderAll(); });

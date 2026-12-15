@@ -233,31 +233,77 @@ fun ProgressScreen(store: Store, version: Int = 0) {
 @Composable
 private fun AchievementsCard(store: Store) {
     val streak = streakDays(store)
-    val allDays = store.logs.groupBy { it.date }.values.toList()
+    val dayLogs = store.logs.groupBy { it.date }.values.toList()
+    val allDays = dayLogs
     val totalItems = store.logs.size
+    val loggedDays = dayLogs.size
     val proteinGoal = (store.goal * 0.18 / 4).roundToInt()
-    val proteinDay = allDays.any { totalsOf(it).p >= proteinGoal }
-    val hydrationDay = store.water.values.any { it >= store.waterGoal }
-    val sleepDay = store.sleep.values.any { sleepMinutes(it.bed, it.wake) >= store.sleepGoalH * 60 }
-    val fastDone = store.fastLog.any { it.first >= it.second }
+    val proteinDays = dayLogs.count { totalsOf(it).p >= proteinGoal }
+    val hydrationDays = store.water.values.count { it >= store.waterGoal }
+    val sleepDays = store.sleep.values.count { sleepMinutes(it.bed, it.wake) >= store.sleepGoalH * 60 }
+    val fullFasts = store.fastLog.count { it.first >= it.second }
+    val longFast = store.fastLog.any { it.first >= 18.0 }
+    val breakfastDays = dayLogs.count { day -> day.any { it.meal == "Breakfast" } }
+    val weightsCount = store.weights.size
     var within = 0
     for (off in 6 downTo 0) {
         val v = totalsOf(store.logsOn(dateKey(-off))).kcal
         if (v > 0 && v <= store.goal * 1.08) within++
     }
+    val catById = store.allFoods().associate { it.id to it.cat }
+    val distinctFoods = store.logs.map { it.foodId }.distinct().size
+    val catsTried = store.logs.mapNotNull { catById[it.foodId] }.distinct().size
+    val fruitDays = allDays.count { day -> day.any { catById[it.foodId] == "Fruits" } }
+    val dayTotals = dayLogs.map { totalsOf(it) }
+    val balancedDays = dayTotals.count { it.kcal > 0 && it.kcal <= store.goal * 1.08 }
+    val fibreDay = dayTotals.any { it.fibre >= 25 }
+    val sugarSmartDay = dayTotals.any { it.kcal >= 800 && it.sugar <= 25 }
+    val marathonSleeper = store.sleep.values.any { sleepMinutes(it.bed, it.wake) >= 540 }
+    val deepSleeper = store.sleep.values.any { it.quality >= 4 }
+    val warrior24 = store.fastLog.any { it.first >= 24.0 }
     val defs = listOf(
         arrayOf("✦", "First Steps", "Log your first food", totalItems >= 1),
         arrayOf("●", "3-Day Streak", "Log 3 days in a row", streak >= 3),
-        arrayOf("◆", "7-Day Streak", "A full week, every day", streak >= 7),
-        arrayOf("▲", "Protein Day", "Hit your protein target", proteinDay),
-        arrayOf("⬢", "Balanced Week", "4 of 7 days in goal range", within >= 4),
-        arrayOf("◉", "Hydration Hero", "Hit your water goal", hydrationDay),
-        arrayOf("☾", "Sound Sleeper", "Sleep your goal hours", sleepDay),
-        arrayOf("◎", "Fast Finisher", "Complete a full fast", fastDone),
+        arrayOf("◆", "7-Day Streak", "A full week logged", streak >= 7),
+        arrayOf("▲", "Protein Day", "Hit your protein target", proteinDays >= 1),
+        arrayOf("⬢", "Balanced Week", "4 of 7 days in goal", within >= 4),
+        arrayOf("◉", "Hydration Hero", "Hit your water goal", hydrationDays >= 1),
+        arrayOf("☾", "Sound Sleeper", "Sleep your goal hours", sleepDays >= 1),
+        arrayOf("◎", "Fast Finisher", "Complete a full fast", fullFasts >= 1),
         arrayOf("✚", "Recipe Creator", "Add your own food", store.customFoods.isNotEmpty()),
-        arrayOf("⬣", "Trend Spotter", "Log your weight", store.weights.isNotEmpty()),
-        arrayOf("✚", "50 Items Logged", "50 foods tracked all-time", totalItems >= 50),
-        arrayOf("★", "Century Club", "100 foods tracked all-time", totalItems >= 100)
+        arrayOf("⬣", "Trend Spotter", "Log your weight", weightsCount >= 1),
+        arrayOf("✚", "50 Items Logged", "50 foods tracked", totalItems >= 50),
+        arrayOf("★", "Century Club", "100 foods tracked", totalItems >= 100),
+        arrayOf("☀", "Early Riser", "Breakfast on 5 days", breakfastDays >= 5),
+        arrayOf("♥", "Water Week", "Water goal on 3 days", hydrationDays >= 3),
+        arrayOf("⚡", "Fast Trio", "Complete 3 full fasts", fullFasts >= 3),
+        arrayOf("◈", "Long Hauler", "Finish an 18h+ fast", longFast),
+        arrayOf("☾", "Sleep Regular", "Sleep goal on 5 nights", sleepDays >= 5),
+        arrayOf("✿", "Fruit Regular", "Eat fruit on 5 days", fruitDays >= 5),
+        arrayOf("◈", "Protein Pro", "Protein goal on 5 days", proteinDays >= 5),
+        arrayOf("✦", "Menu Master", "200 foods tracked", totalItems >= 200),
+        arrayOf("✎", "Variety Pack", "Try 40 different foods", distinctFoods >= 40),
+        arrayOf("◆", "Cuisine Explorer", "Dishes from 5 categories", catsTried >= 5),
+        arrayOf("✦", "World Tour", "Dishes from 12 categories", catsTried >= 12),
+        arrayOf("◈", "Dedicated Logger", "Log on 25 days", loggedDays >= 25),
+        arrayOf("⬢", "Perfect Week", "7 of last 7 days in goal", within >= 7),
+        arrayOf("●", "Habit Formed", "Reach a 14-day streak", streak >= 14),
+        arrayOf("★", "Consistency King", "Reach a 30-day streak", streak >= 30),
+        arrayOf("⚖", "Weight Watcher", "Log weight on 5 days", weightsCount >= 5),
+        arrayOf("◉", "Fast Starter", "Log your first completed fast", store.fastLog.isNotEmpty()),
+        arrayOf("◎", "Fast Regular", "Complete 5 full fasts", fullFasts >= 5),
+        arrayOf("★", "24-Hour Warrior", "Finish a 24h+ fast", warrior24),
+        arrayOf("☀", "Morning Regular", "Breakfast on 10 days", breakfastDays >= 10),
+        arrayOf("⬢", "Balance Keeper", "14 days in your goal range", balancedDays >= 14),
+        arrayOf("✿", "Fibre Champion", "A 25g-fibre day", fibreDay),
+        arrayOf("✦", "Sugar Smart", "Big day, sugar under 25g", sugarSmartDay),
+        arrayOf("☾", "Marathon Sleeper", "A 9-hour night", marathonSleeper),
+        arrayOf("☾", "Deep Sleeper", "Rate a night Good or Deep", deepSleeper),
+        arrayOf("✚", "Recipe Maker", "Create 3 of your own foods", store.customFoods.size >= 3),
+        arrayOf("★", "Favourites Curator", "Star 5 favourite foods", store.favs.size >= 5),
+        arrayOf("✚", "500 Club", "500 foods tracked all-time", totalItems >= 500),
+        arrayOf("✎", "Centurion Taster", "100 different foods tried", distinctFoods >= 100),
+        arrayOf("◆", "Half-Century Logger", "Log on 50 different days", loggedDays >= 50)
     )
     val unlocked = defs.count { it[3] as Boolean }
     SectionCard(index = 5) {

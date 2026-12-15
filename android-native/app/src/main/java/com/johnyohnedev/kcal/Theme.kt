@@ -146,10 +146,11 @@ val FoodEmoji = mapOf(
     "Indian" to "🍛", "Italian" to "🍝", "Japanese" to "🍣", "Chinese" to "🥟", "Mexican" to "🌮",
     "American" to "🍔", "Middle Eastern" to "🥙", "Thai" to "🍜", "Korean" to "🍲",
     "Mediterranean" to "🥗", "European" to "🥖", "African" to "🍲", "Soups" to "🍜",
-    "Seafood" to "🐟", "Healthy" to "🥗", "Fruits" to "🍌", "Desserts" to "🍮"
+    "Seafood" to "🐟", "Healthy" to "🥗", "Fruits" to "🍌", "Desserts" to "🍮",
+    "Bakery" to "🥐", "Salads" to "🥗", "Grill" to "🍖", "South East Asian" to "🍜", "Latin American" to "🫔"
 )
 
-val CATS = listOf("All", "Favourites", "Breakfast", "Lunch", "Biriyani", "Arabic", "Snacks", "Drinks", "Dinner", "Indian", "Italian", "Japanese", "Chinese", "Mexican", "American", "Middle Eastern", "Thai", "Korean", "Mediterranean", "European", "African", "Soups", "Seafood", "Healthy", "Fruits", "Desserts", "Mine")
+val CATS = listOf("All", "Favourites", "Breakfast", "Lunch", "Biriyani", "Arabic", "Snacks", "Drinks", "Dinner", "Indian", "Italian", "Japanese", "Chinese", "Mexican", "American", "Middle Eastern", "Thai", "Korean", "Mediterranean", "European", "African", "Soups", "Seafood", "Healthy", "Fruits", "Desserts", "Bakery", "Salads", "Grill", "South East Asian", "Latin American", "Mine")
 val MEALS = listOf("Breakfast", "Lunch", "Evening", "Dinner")
 
 fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
@@ -178,17 +179,17 @@ fun Modifier.pressable(enabled: Boolean = true, onClick: () -> Unit): Modifier {
 fun Modifier.staggerIn(index: Int = 0, key: Any? = Unit): Modifier {
     var shown by remember(key) { mutableStateOf(false) }
     LaunchedEffect(key) {
-        val wait = index.coerceIn(0, 4) * 24L
+        val wait = index.coerceIn(0, 3) * 16L
         if (wait > 0L) delay(wait)
         shown = true
     }
     val a by animateFloatAsState(
         if (shown) 1f else 0f,
-        tween(220, easing = FastOutSlowInEasing), label = "staggerA"
+        tween(180, easing = FastOutSlowInEasing), label = "staggerA"
     )
     val ty by animateFloatAsState(
         if (shown) 0f else 10f,
-        tween(260, easing = FastOutSlowInEasing), label = "staggerY"
+        tween(230, easing = FastOutSlowInEasing), label = "staggerY"
     )
     return this.graphicsLayer { alpha = a; translationY = ty.dp.toPx() }
 }

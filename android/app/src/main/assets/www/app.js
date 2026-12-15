@@ -45,8 +45,15 @@ if(!state.favs) state.favs = [];
 if(!state.glassMl) state.glassMl = 250;
 if(!("fast" in state)) state.fast = null;
 if(!state.fastLog) state.fastLog = [];
+if(!state.fastGoalH) state.fastGoalH = 16;
 if(state.theme!=="light") state.theme = "dark";
 const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} };
+/* Boot-proofing: if data.js ever fails to parse, fall back to empty tables
+   instead of crashing before the first render (which left Fast/Sleep dead). */
+if(!window.KCAL_FOODS) window.KCAL_FOODS = [];
+if(!window.KCAL_CATS) window.KCAL_CATS = ["All","Breakfast","Lunch","Snacks","Drinks","Dinner"];
+if(!window.KCAL_MEALS) window.KCAL_MEALS = ["Breakfast","Lunch","Evening","Dinner"];
+if(!window.KCAL_TONES) window.KCAL_TONES = [{bg:"#E7D9BE",fg:"#6B4F1D"}];
 const allFoods = () => window.KCAL_FOODS.concat(state.custom);
 const todayLogs = () => state.logs[todayISO()] || [];
 
@@ -107,7 +114,7 @@ function setIndicator(view, animate){
     {transform:`translate3d(${spanX}px,0,0) scale(${spanW/base},0.8)`, offset:0.42},
     {transform:`translate3d(${overX}px,0,0) scale(${end.w/base*0.93},1.14)`, offset:0.74},
     {transform:`translate3d(${end.x}px,0,0) scale(1,1)`}
-  ], {duration:580, easing:"cubic-bezier(.32,1.3,.36,1)", fill:"forwards"});
+  ], {duration:420, easing:"cubic-bezier(.22,1.18,.36,1)", fill:"forwards"});
   indAnim.onfinish=()=>{
     ind.style.transform=`translate3d(${end.x}px,0,0)`;
     if(indAnim){ indAnim.cancel(); indAnim=null; }
@@ -123,7 +130,7 @@ function setIndicator(view, animate){
       {transform:`translate3d(${midDx}px,-17px,0) scale(1.15,0.9)`, opacity:1, offset:0.5},
       {transform:`translate3d(${dx}px,0,0) scale(.85,1.2)`, opacity:1, offset:0.8},
       {transform:`translate3d(${dx}px,0,0) scale(.4)`, opacity:0}
-    ], {duration:580, easing:"cubic-bezier(.32,1.2,.36,1)"});
+    ], {duration:380, easing:"cubic-bezier(.22,1.12,.36,1)"});
   }
   indState={x:end.x,w:end.w};
 }
@@ -139,7 +146,7 @@ function go(view){
   }
   $$(".view").forEach(v=>v.classList.toggle("active", v.dataset.view===view));
   $$(".tab").forEach(t=>t.classList.toggle("active", t.dataset.nav===view));
-  $("#screen").scrollTo({top:0, behavior:"smooth"});
+  if(changed) $("#screen").scrollTop=0;
   setIndicator(view, changed);
   if(changed) buzz(6);
   if(view==="progress") renderProgress();
@@ -191,7 +198,7 @@ function macroRows(el, t, compact){
       <div class="m-bar"><div class="m-fill ${cls}" data-w="${pct}"></div></div></div>`;
   }).join("");
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    el.querySelectorAll(".m-fill").forEach(f=>f.style.width=f.dataset.w+"%");
+    el.querySelectorAll(".m-fill").forEach(f=>f.style.transform=`scaleX(${Math.min(1, (parseFloat(f.dataset.w)||0)/100)})`);
   }));
 }
 
@@ -407,21 +414,38 @@ $("#waterPlus").addEventListener("click",()=>changeWater(1));
 $("#waterMinus").addEventListener("click",()=>changeWater(-1));
 
 /* ── Intermittent fasting ──────────────────────────────── */
-let fastGoalH=16, fastTimer=null;
+let fastGoalH=(state.fast && state.fast.goalH) || state.fastGoalH || 16, fastTimer=null;
+const pad2 = n => String(n).padStart(2,"0");
 function tickFast(){
   const st=state.fast; if(!st) return;
-  const hrs=Math.max(0,(Date.now()-st.start)/3600000);
-  const h=Math.floor(hrs), m=Math.floor((hrs-h)*60), s=Math.floor(((hrs-h)*60-m)*60);
-  $("#fastElapsed").textContent=`${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
-  $("#fastBarFill").style.width=Math.min(100, hrs/st.goalH*100)+"%";
-  $("#fastStatus").textContent = hrs>=st.goalH ? "goal reached" : `goal ${st.goalH}h`;
+  const totalSec=Math.max(0, Math.floor((Date.now()-st.start)/1000));
+  const h=Math.floor(totalSec/3600), m=Math.floor(totalSec%3600/60), s=totalSec%60;
+  const goalSec=Math.max(60, (st.goalH||16)*3600);
+  $("#fastElapsed").textContent=`${h}:${pad2(m)}:${pad2(s)}`;
+  $("#fastBarFill").style.transform="scaleX("+Math.min(1, totalSec/goalSec)+")";
+  const leftSec=goalSec-totalSec;
+  if(leftSec<=0){
+    $("#fastStatus").textContent="goal reached";
+    $("#fastMeta").textContent=`Goal reached — ${st.goalH}h done. End the fast whenever you’re ready.`;
+  }else{
+    $("#fastStatus").textContent=`goal ${st.goalH}h`;
+    const end=new Date(st.start+goalSec*1000).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});
+    $("#fastMeta").textContent=`${fmtDur(Math.ceil(leftSec/60))} left of ${st.goalH}h · ends ${end}. Water and black tea don’t break it.`;
+  }
 }
 function paintFast(){
   const st=state.fast, want=st? st.goalH : fastGoalH;
-  $$("#fastGoalRow button").forEach(b=>b.classList.toggle("sel", parseInt(b.dataset.hours,10)===want));
+  if(st) fastGoalH=st.goalH;
+  $$("#fastGoalRow button").forEach(b=>{
+    const on=parseInt(b.dataset.hours,10)===want;
+    b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on?"true":"false");
+  });
   $("#fastStartBtn").hidden=!!st; $("#fastEndBtn").hidden=!st;
+  /* The button always names the chosen window, so picking 12h/18h before
+     starting is visible confirmation — not a silent no-op. */
+  $("#fastStartBtn").textContent=`Start ${fastGoalH}h fast`;
   if(!st){
-    $("#fastElapsed").textContent="—"; $("#fastStatus").textContent="not fasting"; $("#fastBarFill").style.width="0%";
+    $("#fastElapsed").textContent="—"; $("#fastStatus").textContent="not fasting"; $("#fastBarFill").style.transform="scaleX(0)";
     const last=state.fastLog && state.fastLog[0];
     $("#fastMeta").textContent = last
       ? `Last fast: ${last.hours}h of ${last.goalH}h goal · ${new Date(last.end).toLocaleDateString("en-IN",{day:"numeric",month:"short"})}. Stack another one.`
@@ -434,12 +458,17 @@ function paintFast(){
 }
 $$("#fastGoalRow button").forEach(b=>b.addEventListener("click",()=>{
   fastGoalH=parseInt(b.dataset.hours,10);
-  if(state.fast){ state.fast.goalH=fastGoalH; save(); tickFast(); }
+  state.fastGoalH=fastGoalH;
+  if(state.fast){ state.fast.goalH=fastGoalH; }
+  save();
   paintFast();
+  buzz(8);
 }));
 $("#fastStartBtn").addEventListener("click",()=>{
+  state.fastGoalH=fastGoalH;
   state.fast={start:Date.now(), goalH:fastGoalH}; save(); paintFast();
   toast(`Fast started — ${fastGoalH}h goal. You’ve got this.`);
+  buzz(15);
 });
 $("#fastEndBtn").addEventListener("click",()=>{
   if(!state.fast) return;
@@ -458,13 +487,83 @@ function sleepMinutes(bed,wake){
 }
 const fmtDur = mins => Math.floor(mins/60)+"h " + String(mins%60).padStart(2,"0")+"m";
 const QUALITY_LABELS=["","Rough night","Light sleep","Okay sleep","Good sleep","Deep sleep"];
+/* Sleep time picker: big −/+ steppers (hold to repeat) for hour and minute,
+   plus an explicit AM/PM toggle. No numeric keyboard, no scrolling list of
+   60 numbers. Stored as "HH:mm" (24h) so sleepMinutes/backups stay compatible. */
+const sleepPickState = { sleepBed:{h24:22,m:30}, sleepWake:{h24:6,m:30} };
+function paintTimePick(el){
+  const s=sleepPickState[el.dataset.time]; if(!s) return;
+  el.querySelector(".tp-hv").textContent = s.h24%12 || 12;
+  el.querySelector(".tp-mv").textContent = pad2(s.m);
+  el.querySelectorAll(".tp-ampm button").forEach(b=>
+    b.classList.toggle("sel", (b.dataset.v==="pm")===(s.h24>=12)));
+}
+function stepSleepTime(el, dh, dm){
+  const s=sleepPickState[el.dataset.time]; if(!s) return;
+  if(dh) s.h24=((s.h24+dh)%24+24)%24;
+  if(dm) s.m=((s.m+dm)%60+60)%60;
+  paintTimePick(el); paintSleepLive();
+}
+function holdToRepeat(btn, fn){
+  let t1=null, t2=null;
+  const stop=()=>{ clearTimeout(t1); clearInterval(t2); t1=t2=null; };
+  btn.addEventListener("pointerdown",e=>{
+    e.preventDefault(); fn();
+    t1=setTimeout(()=>{ t2=setInterval(fn,75); },400);
+  });
+  ["pointerup","pointerleave","pointercancel"].forEach(ev=>btn.addEventListener(ev,stop));
+  btn.addEventListener("click",e=>{ if(e.detail===0){ fn(); } }); /* keyboard activation */
+}
+function buildTimePickers(){
+  $$(".time-pick").forEach(el=>{
+    el.innerHTML=
+      `<div class="tp-group"><span class="tp-lab">Hour</span><div class="tp-stepper">`+
+        `<button type="button" class="tp-btn" data-sh="-1" aria-label="Hour earlier">−</button>`+
+        `<strong class="tp-hv">10</strong>`+
+        `<button type="button" class="tp-btn" data-sh="1" aria-label="Hour later">+</button>`+
+      `</div></div>`+
+      `<span class="tp-colon">:</span>`+
+      `<div class="tp-group"><span class="tp-lab">Min</span><div class="tp-stepper">`+
+        `<button type="button" class="tp-btn" data-sm="-5" aria-label="Minutes earlier">−</button>`+
+        `<strong class="tp-mv">30</strong>`+
+        `<button type="button" class="tp-btn" data-sm="5" aria-label="Minutes later">+</button>`+
+      `</div></div>`+
+      `<div class="tp-ampm" role="group" aria-label="AM or PM">`+
+        `<button type="button" data-v="am">AM</button><button type="button" data-v="pm">PM</button>`+
+      `</div>`;
+    el.querySelectorAll("[data-sh]").forEach(b=>holdToRepeat(b,()=>stepSleepTime(el,parseInt(b.dataset.sh,10),0)));
+    el.querySelectorAll("[data-sm]").forEach(b=>holdToRepeat(b,()=>stepSleepTime(el,0,parseInt(b.dataset.sm,10))));
+    el.querySelectorAll(".tp-ampm button").forEach(b=>b.addEventListener("click",()=>{
+      const s=sleepPickState[el.dataset.time]; if(!s) return;
+      const pm=b.dataset.v==="pm";
+      if(pm && s.h24<12) s.h24+=12;
+      if(!pm && s.h24>=12) s.h24-=12;
+      paintTimePick(el); paintSleepLive(); buzz(8);
+    }));
+    paintTimePick(el);
+  });
+}
+function setSleepTime(id, hm){
+  const el=document.querySelector(`.time-pick[data-time="${id}"]`); if(!el) return;
+  const parts=String(hm||"").split(":");
+  let h=parseInt(parts[0],10), m=parseInt(parts[1],10);
+  if(!Number.isFinite(h)) h=22;
+  if(!Number.isFinite(m)) m=30;
+  sleepPickState[id]={ h24:((h%24)+24)%24, m:Math.max(0,Math.min(59,m)) };
+  paintTimePick(el);
+}
+function getSleepTime(id){
+  const s=sleepPickState[id]; if(!s) return "";
+  return pad2(s.h24)+":"+pad2(s.m);
+}
 function paintSleepLive(){
-  if(!$("#sleepBed").value || !$("#sleepWake").value){
+  const bed=getSleepTime("sleepBed"), wake=getSleepTime("sleepWake");
+  if(!bed || !wake){
     $("#sleepHoursBig").textContent="—";
-    $("#sleepMeta").textContent="No sleep logged yet — set bedtime and wake-up, then tap Save last night.";
+    $("#sleepMeta").textContent="Pick bedtime and wake-up time, then tap Save last night.";
     return;
   }
-  const mins=sleepMinutes($("#sleepBed").value, $("#sleepWake").value);
+  const mins=sleepMinutes(bed, wake);
   $("#sleepHoursBig").textContent = fmtDur(mins);
   const goal=state.sleepGoalH*60, diff=mins-goal;
   $("#sleepMeta").textContent =
@@ -473,10 +572,18 @@ function paintSleepLive(){
                  `${fmtDur(-diff)} short of your ${state.sleepGoalH}h goal — no guilt, just notice it. `) +
     QUALITY_LABELS[sleepQuality] + ".";
 }
+let sleepInitKey="";
 function renderSleepCard(){
   const saved=state.sleep[todayISO()];
-  if(saved){ $("#sleepBed").value=saved.bed||""; $("#sleepWake").value=saved.wake||""; sleepQuality=saved.quality||3; }
-  else { $("#sleepBed").value=""; $("#sleepWake").value=""; }
+  /* Only (re)initialise the pickers when the day or the saved record changes.
+     renderToday runs on every renderAll (e.g. after logging food) — resetting
+     here would silently wipe bedtime edits the user hasn't saved yet. */
+  const key=todayISO()+"|"+JSON.stringify(saved||null);
+  if(key!==sleepInitKey){
+    sleepInitKey=key;
+    if(saved){ setSleepTime("sleepBed", saved.bed||"22:30"); setSleepTime("sleepWake", saved.wake||"06:30"); sleepQuality=saved.quality||3; }
+    else { setSleepTime("sleepBed","22:30"); setSleepTime("sleepWake","06:30"); }
+  }
   $$("#sleepQuality button").forEach(b=>b.classList.toggle("sel", parseInt(b.dataset.q,10)===sleepQuality));
   paintSleepLive();
 }
@@ -485,12 +592,12 @@ $$("#sleepQuality button").forEach(b=>b.addEventListener("click",()=>{
   $$("#sleepQuality button").forEach(x=>x.classList.toggle("sel", x===b));
   paintSleepLive();
 }));
-["#sleepBed","#sleepWake"].forEach(sel=>$(sel).addEventListener("input",paintSleepLive));
 $("#sleepSaveBtn").addEventListener("click",()=>{
-  if(!$("#sleepBed").value || !$("#sleepWake").value){ toast("Set bedtime and wake-up time first"); return; }
-  state.sleep[todayISO()]={bed:$("#sleepBed").value, wake:$("#sleepWake").value, quality:sleepQuality};
+  const bed=getSleepTime("sleepBed"), wake=getSleepTime("sleepWake");
+  if(!bed || !wake){ toast("Set bedtime and wake-up time first"); return; }
+  state.sleep[todayISO()]={bed, wake, quality:sleepQuality};
   save(); renderSleepCard();
-  toast("Sleep saved — " + fmtDur(sleepMinutes($("#sleepBed").value,$("#sleepWake").value)));
+  toast("Sleep saved — " + fmtDur(sleepMinutes(bed,wake)));
 });
 function renderSleepChart(){
   const days=[]; for(let i=6;i>=0;i--) days.push(addDays(new Date(),-i));
@@ -685,19 +792,30 @@ function renderRecent(){
     const f=allFoods().find(x=>x.id===c.dataset.id); if(f) openSheet(f);
   }));
 }
-function renderFoods(){
+const FOOD_PAGE = 90;
+let foodLimit = FOOD_PAGE;
+function renderFoods(more){
   const list=filteredFoods(), wrap=$("#foodList");
+  if(!more) foodLimit=FOOD_PAGE;
   $("#foodCount").textContent = list.length + " foods";
   if(!list.length){
     wrap.innerHTML=`<div class="no-results glass">No foods match — try “puttu”, “sushi” or “tacos”.</div>`; renderRecent(); return;
   }
-  wrap.innerHTML = list.map(foodCardHTML).join("");
+  const visible=list.slice(0,foodLimit);
+  let html=visible.map(foodCardHTML).join("");
+  if(list.length>visible.length){
+    const remain=list.length-visible.length;
+    html+=`<div class="food-list-more"><button type="button" data-more-foods>Show ${Math.min(remain,120)} more · ${remain} left</button></div>`;
+  }
+  wrap.innerHTML=html;
   wrap.querySelectorAll(".food-card").forEach(card=>{
     card.addEventListener("click",()=>{
       const f=allFoods().find(x=>x.id===card.dataset.id);
       if(f) openSheet(f);
     });
   });
+  const moreBtn=wrap.querySelector("[data-more-foods]");
+  if(moreBtn) moreBtn.addEventListener("click",()=>{ foodLimit+=120; renderFoods(true); });
   renderRecent();
 }
 let searchDeb;
@@ -930,28 +1048,73 @@ $("#barcodeScanBtn").addEventListener("click",async()=>{
 /* ── Achievements ──────────────────────────────────────── */
 function renderAchievements(){
   const streak=streakDays();
-  const allDays=Object.values(state.logs||{});
-  const totalItems=allDays.reduce((a,d)=>a+d.length,0);
+  const dayLogs=Object.values(state.logs||{}).filter(d=>d && d.length);
+  const allEntries=dayLogs.flat();
+  const totalItems=allEntries.length;
+  const loggedDays=dayLogs.length;
   const proteinGoal=Math.round(state.goal*0.18/4);
-  const proteinDay=allDays.some(d=>d.length && totals(d).p>=proteinGoal);
-  const hydrationDay=Object.values(state.water||{}).some(g=>g>=state.waterGoal);
-  const sleepDay=Object.values(state.sleep||{}).some(s=>sleepMinutes(s.bed,s.wake)>=state.sleepGoalH*60);
-  const fastDone=(state.fastLog||[]).some(f=>f.hours>=f.goalH);
+  const proteinDays=dayLogs.filter(d=>totals(d).p>=proteinGoal).length;
+  const hydrationDays=Object.values(state.water||{}).filter(g=>g>=state.waterGoal).length;
+  const sleepDays=Object.values(state.sleep||{}).filter(s=>sleepMinutes(s.bed,s.wake)>=state.sleepGoalH*60).length;
+  const fullFasts=(state.fastLog||[]).filter(f=>f.hours>=f.goalH).length;
+  const longFast=(state.fastLog||[]).some(f=>f.hours>=18);
+  const breakfastDays=dayLogs.filter(d=>d.some(e=>e.meal==="Breakfast")).length;
+  const fruitDays=dayLogs.filter(d=>d.some(e=>e.cat==="Fruits")).length;
+  const weightsCount=Object.keys(state.weights||{}).length;
+  const distinctFoods=new Set(allEntries.map(e=>e.id)).size;
+  const catsTried=new Set(allEntries.map(e=>e.cat).filter(Boolean)).size;
+  const dayTotals=dayLogs.map(totals);
+  const balancedDays=dayTotals.filter(t=>t.kcal>0 && t.kcal<=state.goal*1.08).length;
+  const fibreDay=dayTotals.some(t=>t.fibre>=25);
+  const sugarSmartDay=dayTotals.some(t=>t.kcal>=800 && t.sugar<=25);
+  const marathonSleeper=Object.values(state.sleep||{}).some(s=>sleepMinutes(s.bed,s.wake)>=540);
+  const deepSleeper=Object.values(state.sleep||{}).some(s=>(s.quality||0)>=4);
+  const warrior24=(state.fastLog||[]).some(f=>f.hours>=24);
   let within=0;
   for(let i=6;i>=0;i--){ const v=dayTotal(iso(addDays(new Date(),-i))); if(v>0 && v<=state.goal*1.08) within++; }
   const defs=[
     ["✦","First Steps","Log your first food", totalItems>=1],
     ["●","3-Day Streak","Log 3 days in a row", streak>=3],
-    ["◆","7-Day Streak","A full week, every day", streak>=7],
-    ["▲","Protein Day","Hit your protein target", proteinDay],
-    ["⬢","Balanced Week","4 of 7 days in goal range", within>=4],
-    ["◉","Hydration Hero","Hit your water goal", hydrationDay],
-    ["☾","Sound Sleeper","Sleep your goal hours", sleepDay],
-    ["◎","Fast Finisher","Complete a full fast", fastDone],
+    ["◆","7-Day Streak","A full week logged", streak>=7],
+    ["▲","Protein Day","Hit your protein target", proteinDays>=1],
+    ["⬢","Balanced Week","4 of 7 days in goal", within>=4],
+    ["◉","Hydration Hero","Hit your water goal", hydrationDays>=1],
+    ["☾","Sound Sleeper","Sleep your goal hours", sleepDays>=1],
+    ["◎","Fast Finisher","Complete a full fast", fullFasts>=1],
     ["✚","Recipe Creator","Add your own food", state.custom.length>=1],
-    ["⬣","Trend Spotter","Log your weight", Object.keys(state.weights||{}).length>=1],
-    ["✚","50 Items Logged","50 foods tracked all-time", totalItems>=50],
-    ["★","Century Club","100 foods tracked all-time", totalItems>=100]
+    ["⬣","Trend Spotter","Log your weight", weightsCount>=1],
+    ["✚","50 Items Logged","50 foods tracked", totalItems>=50],
+    ["★","Century Club","100 foods tracked", totalItems>=100],
+    ["☀","Early Riser","Breakfast on 5 days", breakfastDays>=5],
+    ["♥","Water Week","Water goal on 3 days", hydrationDays>=3],
+    ["⚡","Fast Trio","Complete 3 full fasts", fullFasts>=3],
+    ["◈","Long Hauler","Finish an 18h+ fast", longFast],
+    ["☾","Sleep Regular","Sleep goal on 5 nights", sleepDays>=5],
+    ["✿","Fruit Regular","Eat fruit on 5 days", fruitDays>=5],
+    ["◈","Protein Pro","Protein goal on 5 days", proteinDays>=5],
+    ["✦","Menu Master","200 foods tracked", totalItems>=200],
+    ["✎","Variety Pack","Try 40 different foods", distinctFoods>=40],
+    ["◆","Cuisine Explorer","Dishes from 5 categories", catsTried>=5],
+    ["✦","World Tour","Dishes from 12 categories", catsTried>=12],
+    ["◈","Dedicated Logger","Log on 25 days", loggedDays>=25],
+    ["⬢","Perfect Week","7 of last 7 days in goal", within>=7],
+    ["●","Habit Formed","Reach a 14-day streak", streak>=14],
+    ["★","Consistency King","Reach a 30-day streak", streak>=30],
+    ["⚖","Weight Watcher","Log weight on 5 days", weightsCount>=5],
+    ["◉","Fast Starter","Log your first completed fast", (state.fastLog||[]).length>=1],
+    ["◎","Fast Regular","Complete 5 full fasts", fullFasts>=5],
+    ["★","24-Hour Warrior","Finish a 24h+ fast", warrior24],
+    ["☀","Morning Regular","Breakfast on 10 days", breakfastDays>=10],
+    ["⬢","Balance Keeper","14 days in your goal range", balancedDays>=14],
+    ["✿","Fibre Champion","A 25g-fibre day", fibreDay],
+    ["✦","Sugar Smart","Big day, sugar under 25g", sugarSmartDay],
+    ["☾","Marathon Sleeper","A 9-hour night", marathonSleeper],
+    ["☾","Deep Sleeper","Rate a night Good or Deep", deepSleeper],
+    ["✚","Recipe Maker","Create 3 of your own foods", state.custom.length>=3],
+    ["★","Favourites Curator","Star 5 favourite foods", state.favs.length>=5],
+    ["✚","500 Club","500 foods tracked all-time", totalItems>=500],
+    ["✎","Centurion Taster","100 different foods tried", distinctFoods>=100],
+    ["◆","Half-Century Logger","Log on 50 different days", loggedDays>=50]
   ];
   const unlocked=defs.filter(d=>d[3]).length;
   $("#achCount").textContent=`${unlocked} / ${defs.length} unlocked`;
@@ -1002,7 +1165,7 @@ function renderProgress(){
       return `<div class="macro-row ${i===rows.length-1?"wide":""}"><div class="m-top"><span>${label}</span><span><b>${Math.round(val)}${u}</b> / ${target}${u}</span></div><div class="m-bar"><div class="m-fill ${cls}" data-w="${pct}"></div></div></div>`;
     }).join("")+`</div>`;
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
-      $$("#progressMacros .m-fill").forEach(f=>f.style.width=f.dataset.w+"%");
+      $$("#progressMacros .m-fill").forEach(f=>f.style.transform=`scaleX(${Math.min(1, (parseFloat(f.dataset.w)||0)/100)})`);
     }));
   }
   $("#balanceLabel").textContent = t.kcal? fmt(t.kcal)+" kcal today · "+Math.round(t.sodium)+" mg sodium" : "";
@@ -1199,6 +1362,7 @@ $("#importFile").addEventListener("change",e=>{
       state=Object.assign(state,data);
       state.custom=state.custom||[]; state.weights=state.weights||{}; state.sleep=state.sleep||{};
       state.body=state.body||{sex:"male",age:24,height:175,weight:70,activity:"1.55",pace:"500",goal:"maintain"};
+      fastGoalH=state.fastGoalH||16;
       save(); applyTheme(state.theme); paintBodyInputs(); paintHeader(); renderChips(); renderAll();
       toast("Backup imported — welcome back");
     }catch(err){ toast("That file doesn’t look like a KCAL backup"); }
@@ -1233,6 +1397,7 @@ $("#resetBtn").addEventListener("click",()=>{
 /* ── Boot ──────────────────────────────────────────────── */
 function renderAll(){ renderToday(); renderFoods(); paintProfile(); }
 applyTheme(state.theme);
+buildTimePickers();
 paintCustomCats();
 paintBodyInputs();
 paintHeader();

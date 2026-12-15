@@ -155,13 +155,15 @@ fun KcalApp(store: Store) {
                 val forward = targetState > initialState
                 // Outgoing screen leaves quickly; incoming screen fades/slides in once it's almost gone.
                 // No long cross-fade, so two screens never ghost over each other.
-                val enter = fadeIn(tween(190, delayMillis = 60, easing = LinearOutSlowInEasing)) +
-                    slideInHorizontally(tween(260, delayMillis = 40, easing = FastOutSlowInEasing)) { full ->
-                        if (forward) full / 10 else -full / 10
+                // 120Hz shared-axis feel: content starts moving on frame 1, exits fast,
+                // 300ms total so taps feel instant while still clearly directional.
+                val enter = fadeIn(tween(210, easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { full ->
+                        if (forward) full / 14 else -full / 14
                     }
-                val exit = fadeOut(tween(90, easing = FastOutLinearInEasing)) +
-                    slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { full ->
-                        if (forward) -full / 24 else full / 24
+                val exit = fadeOut(tween(110, easing = FastOutLinearInEasing)) +
+                    slideOutHorizontally(tween(170, easing = FastOutSlowInEasing)) { full ->
+                        if (forward) -full / 36 else full / 36
                     }
                 enter togetherWith exit
             },
@@ -190,8 +192,8 @@ fun KcalApp(store: Store) {
             val info = updater.info
             AnimatedVisibility(
                 visible = info != null && (updater.status == UpdateStatus.AVAILABLE || updater.status == UpdateStatus.DOWNLOADING),
-                enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = 320f)) { it } + fadeIn(),
-                exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(140))
+                enter = slideInVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) { it } + fadeIn(tween(200)),
+                exit = slideOutVertically(tween(160)) { it } + fadeOut(tween(120))
             ) {
                 val label = when (updater.status) {
                     UpdateStatus.DOWNLOADING -> "Downloading KCAL v${info?.version} · ${(updater.progress * 100).roundToInt()}%"
@@ -285,21 +287,22 @@ private fun GlassNavBar(current: Int, onSelect: (Int) -> Unit) {
             LaunchedEffect(current) {
                 indicator.animateTo(
                     targetValue = current.toFloat(),
-                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 300f, visibilityThreshold = 0.001f)
+                    animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f, visibilityThreshold = 0.001f)
                 )
             }
             Box(
                 Modifier
-                    .offset { IntOffset((slotWidth.toPx() * indicator.value).roundToInt(), 0) }
                     .width(slotWidth)
                     .height(48.dp)
+                    // Move in the draw phase only — no relayout per frame.
                     .graphicsLayer {
+                        translationX = slotWidth.toPx() * indicator.value
                         val v = abs(indicator.velocity)
-                        val stretch = (v * 0.026f).coerceIn(0f, 0.22f)
+                        val stretch = (v * 0.022f).coerceIn(0f, 0.18f)
                         scaleX = 1f + stretch
-                        scaleY = 1f - stretch * 0.18f
+                        scaleY = 1f - stretch * 0.16f
                     }
-                    .shadow(14.dp, CircleShape, clip = false, ambientColor = Water, spotColor = Water)
+                    .shadow(12.dp, CircleShape, clip = false, ambientColor = Water, spotColor = Water)
                     .clip(CircleShape)
                     .background(Brush.verticalGradient(listOf(Color(0xFFF8FBFD), Color(0xFFD6E2ED), Color(0xFFB9CBDB))))
                     .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.18f))), CircleShape)
@@ -637,8 +640,8 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
             }
         }
 
-        FastCard(store, refresh)
-        SleepCard(store, refresh)
+        FastCard(store, refresh, version)
+        SleepCard(store, refresh, version)
 
         // ── Meals ───────────────────────────────────────────────
         SectionHeader("Today's meals")
@@ -703,42 +706,69 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
 }
 
 @Composable
-private fun FastCard(store: Store, refresh: () -> Unit) {
+private fun FastCard(store: Store, refresh: () -> Unit, version: Int) {
     val ctx = LocalContext.current
+    // Local Compose state is the UI source of truth for this card. The Store
+    // is a plain class, so reading store.fastStartMs/store.fastGoalH directly
+    // does NOT repaint on change — that is why hour chips and the timer used
+    // to look dead before a fast started. These states update instantly on
+    // tap, persist to the Store, and re-initialise from it when the screen
+    // is recreated (e.g. after switching tabs).
+    var goalH by remember { mutableIntStateOf(store.fastGoalH) }
+    var startMs by remember { mutableLongStateOf(store.fastStartMs) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(store.fastStartMs) {
-        while (store.fastStartMs > 0L) { delay(1000); nowMs = System.currentTimeMillis() }
+    val active = startMs > 0L
+    LaunchedEffect(active) {
+        if (active) {
+            nowMs = System.currentTimeMillis()
+            while (true) {
+                delay(1000)
+                nowMs = System.currentTimeMillis()
+            }
+        }
     }
-    val active = store.fastStartMs > 0L
-    val elapsedH = if (active) (nowMs - store.fastStartMs) / 3600000.0 else 0.0
+    val elapsedSec = if (active) max(0L, (nowMs - startMs) / 1000) else 0L
+    val goalSec = goalH.coerceAtLeast(1) * 3600L
+    val leftSec = goalSec - elapsedSec
     SectionCard(index = 5) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text("Fasting", style = MaterialTheme.typography.titleMedium, color = Cream)
-                Text(if (active) "Goal ${store.fastGoalH}h · keep going" else "Not fasting right now", style = MaterialTheme.typography.bodySmall, color = Muted)
+                Text(if (active) "Goal ${goalH}h · keep going" else "Not fasting right now · pick your window", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
             if (active) {
-                val s = ((nowMs - store.fastStartMs) / 1000)
-                Text("%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60), color = Turmeric, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, letterSpacing = (-0.3).sp)
+                Text("%d:%02d:%02d".format(elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60), color = Turmeric, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, letterSpacing = (-0.3).sp)
             } else {
                 Box(Modifier.size(38.dp).clip(CircleShape).background(Leaf.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
                     Text("◔", color = Leaf, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
-        if (active) KcalProgressBar((elapsedH / store.fastGoalH).toFloat(), Leaf)
+        if (active) {
+            KcalProgressBar((elapsedSec.toFloat() / goalSec).coerceIn(0f, 1f), Leaf)
+            Text(
+                if (leftSec > 0) {
+                    val endText = SimpleDateFormat("h:mm a", Locale("en", "IN")).format(java.util.Date(startMs + goalSec * 1000))
+                    "${leftSec / 3600}h ${(leftSec % 3600) / 60}m left of ${goalH}h · ends $endText. Water and black tea don't break it."
+                } else "Goal reached — ${goalH}h done. End the fast whenever you're ready.",
+                style = MaterialTheme.typography.bodySmall, color = Muted
+            )
+        }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(12, 16, 18, 20).forEach { h ->
-                PillChip("${h}h", selected = store.fastGoalH == h, onClick = {
+            listOf(12, 14, 16, 18, 20, 24).forEach { h ->
+                PillChip("${h}h", selected = goalH == h, onClick = {
+                    goalH = h
                     store.fastGoalH = h; store.save(); refresh()
+                    if (active) nowMs = System.currentTimeMillis()
                 }, accent = Leaf)
             }
         }
         if (active) {
             GhostPill("End fast & log", onClick = {
-                val hours = ((System.currentTimeMillis() - store.fastStartMs) / 3600000.0 * 100).roundToInt() / 100.0
-                store.fastLog.add(0, Triple(hours, store.fastGoalH, System.currentTimeMillis()))
+                val hours = ((System.currentTimeMillis() - startMs) / 3600000.0 * 100).roundToInt() / 100.0
+                store.fastLog.add(0, Triple(hours, goalH, System.currentTimeMillis()))
                 while (store.fastLog.size > 30) store.fastLog.removeLast()
+                startMs = 0L
                 store.fastStartMs = 0L; store.save(); refresh()
                 toast(ctx, "Fast logged: $hours hours")
             }, modifier = Modifier.fillMaxWidth())
@@ -747,34 +777,37 @@ private fun FastCard(store: Store, refresh: () -> Unit) {
             Text(last?.let { "Last fast: ${it.first}h of ${it.second}h goal. Stack another one." }
                 ?: "Try 16:8 — eat within an 8-hour window. Water and black tea don't break it.",
                 style = MaterialTheme.typography.bodySmall, color = Muted)
-            PrimaryPill("Start fast", onClick = {
-                store.fastStartMs = System.currentTimeMillis(); store.save(); refresh()
-                toast(ctx, "Fast started — ${store.fastGoalH}h goal")
+            PrimaryPill("Start ${goalH}h fast", onClick = {
+                val now = System.currentTimeMillis()
+                startMs = now; nowMs = now
+                store.fastGoalH = goalH; store.fastStartMs = now; store.save(); refresh()
+                toast(ctx, "Fast started — ${goalH}h goal")
             }, modifier = Modifier.fillMaxWidth(), bg = Cream, fg = Ink)
         }
     }
 }
 
 @Composable
-private fun SleepCard(store: Store, refresh: () -> Unit) {
+private fun SleepCard(store: Store, refresh: () -> Unit, version: Int) {
     val ctx = LocalContext.current
-    val saved = store.sleep[todayKey()]
-    var bed by remember(todayKey()) { mutableStateOf(saved?.bed ?: "") }
-    var wake by remember(todayKey()) { mutableStateOf(saved?.wake ?: "") }
+    val saved = remember(version) { store.sleep[todayKey()] }
+    var bed by remember(todayKey()) { mutableStateOf(saved?.bed?.takeIf { it.matches(Regex("\\d{2}:\\d{2}")) } ?: "22:30") }
+    var wake by remember(todayKey()) { mutableStateOf(saved?.wake?.takeIf { it.matches(Regex("\\d{2}:\\d{2}")) } ?: "06:30") }
     var quality by remember(todayKey()) { mutableIntStateOf(saved?.quality ?: 3) }
+    var picker by remember { mutableStateOf<String?>(null) }
     val valid = bed.matches(Regex("\\d{2}:\\d{2}")) && wake.matches(Regex("\\d{2}:\\d{2}"))
     val mins = if (valid) sleepMinutes(bed, wake) else 0
     SectionCard(index = 6) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text("Sleep", style = MaterialTheme.typography.titleMedium, color = Cream)
-                Text("Last night", style = MaterialTheme.typography.bodySmall, color = Muted)
+                Text(if (saved != null) "Last night · saved" else "Last night", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
             Text(if (valid) "${mins / 60}h %02dm".format(mins % 60) else "—", color = Water, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KcalField(bed, { bed = it }, label = "Bedtime", placeholder = "23:00", modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
-            KcalField(wake, { wake = it }, label = "Woke up", placeholder = "07:00", modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TimeField("Bedtime", bed, Water, Modifier.weight(1f)) { picker = "bed" }
+            TimeField("Woke up", wake, Water, Modifier.weight(1f)) { picker = "wake" }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(1 to "Rough", 2 to "Light", 3 to "Okay", 4 to "Good", 5 to "Deep").forEach { (q, label) ->
@@ -783,7 +816,7 @@ private fun SleepCard(store: Store, refresh: () -> Unit) {
         }
         Text(
             when {
-                !valid -> "No sleep logged yet — set bedtime and wake-up, then tap Save last night."
+                !valid -> "Set bedtime and wake-up time to see your sleep duration."
                 mins >= store.sleepGoalH * 60 -> "That's at/above your ${store.sleepGoalH}h goal. Nicely rested."
                 else -> "${(store.sleepGoalH * 60 - mins) / 60}h short of your ${store.sleepGoalH}h goal — no guilt, just notice it."
             },
@@ -794,5 +827,17 @@ private fun SleepCard(store: Store, refresh: () -> Unit) {
             store.sleep[todayKey()] = SleepRec(bed, wake, quality); store.save(); refresh()
             toast(ctx, "Sleep saved — ${mins / 60}h ${mins % 60}m")
         }, modifier = Modifier.fillMaxWidth(), bg = Water, fg = Color(0xFF04171D))
+    }
+    picker?.let { which ->
+        KcalTimePickerDialog(
+            title = if (which == "bed") "Bedtime" else "Woke up",
+            initial = if (which == "bed") bed else wake,
+            accent = Water,
+            onDismiss = { picker = null },
+            onSave = { hm ->
+                if (which == "bed") bed = hm else wake = hm
+                picker = null
+            }
+        )
     }
 }

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,550;0,9..144,650;1,9..144,500&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Malayalam:wght@400;600;700&family=Noto+Serif+Malayalam:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 
@@ -141,7 +141,7 @@
         </div>
         <div class="m-bar fast-bar"><div class="m-fill fibre" id="fastBarFill"></div></div>
         <div class="quality-row" id="fastGoalRow" style="margin-top:14px">
-          <button data-hours="12">12h</button><button data-hours="16" class="sel">16h</button><button data-hours="18">18h</button><button data-hours="20">20h</button>
+          <button data-hours="12">12h</button><button data-hours="14">14h</button><button data-hours="16" class="sel">16h</button><button data-hours="18">18h</button><button data-hours="20">20h</button><button data-hours="24">24h</button>
         </div>
         <div class="fast-actions">
           <button class="pill-btn" id="fastStartBtn">Start fast</button>
@@ -156,8 +156,8 @@
           <strong class="sleep-big" id="sleepHoursBig">—</strong>
         </div>
         <div class="sleep-times">
-          <label class="field compact"><span>Bedtime</span><input id="sleepBed" type="time"></label>
-          <label class="field compact"><span>Woke up</span><input id="sleepWake" type="time"></label>
+          <div class="field compact sleep-time-field"><span>Bedtime</span><div class="time-pick" data-time="sleepBed" aria-label="Bedtime"></div></div>
+          <div class="field compact sleep-time-field"><span>Woke up</span><div class="time-pick" data-time="sleepWake" aria-label="Wake-up time"></div></div>
         </div>
         <p class="sheet-label" style="margin-top:14px">How did you sleep?</p>
         <div class="quality-row" id="sleepQuality">
@@ -523,7 +523,7 @@
   <div class="toast" id="toast" role="status"></div>
 </div>
 
-<script src="data.js?v=8"></script>
-<script src="app.js?v=14"></script>
+<script src="data.js?v=9"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

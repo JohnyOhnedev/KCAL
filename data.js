@@ -506,7 +506,7 @@ window.KCAL_FOODS = [
   {id:"feijoada", name:"Feijoada", ml:"Feijoada", cat:"American", serving:"1 serving · 320 g", grams:320, kcal:520, p:26, c:48, f:18, fibre:12, sugar:4, sodium:1360, tone:5, desc:"Brazilian black-bean stew with pork — slow, smoky, communal."},
   {id:"periperichicken", name:"Peri Peri Chicken", ml:"Peri Peri", cat:"African", serving:"1 serving · 220 g", grams:220, kcal:380, p:30, c:8, f:24, fibre:2, sugar:3, sodium:980, tone:2, desc:"Mozambique bird’s-eye chilli grilled chicken. Fiery and finger-licking."},
   {id:"bobotie", name:"Bobotie", ml:"Bobotie", cat:"African", serving:"1 serving · 260 g", grams:260, kcal:440, p:22, c:28, f:24, fibre:4, sugar:9, sodium:840, tone:3, desc:"South African spiced minced bake with golden egg topping and mild curry warmth."},
-  {id:"egusisoup", name:"Egusi Soup", ml:"Egusi", cat:"African", serving:"1 bowl · 280 ml", grams:280, kcal:340, p:16, c:14, f:24, fibre:6, sugar:4, sodium:1080, tone:1, desc:"Nigerian melon-seed soup with greens and palm oil. Rich and stirring."}
+  {id:"egusisoup", name:"Egusi Soup", ml:"Egusi", cat:"African", serving:"1 bowl · 280 ml", grams:280, kcal:340, p:16, c:14, f:24, fibre:6, sugar:4, sodium:1080, tone:1, desc:"Nigerian melon-seed soup with greens and palm oil. Rich and stirring."},
 
   /* ── Biriyani — a plate for every region ─────────────────────────────── */
   {id:"thalasserybiri", name:"Thalassery Chicken Biriyani", ml:"തലശ്ശേരി ചിക്കൻ ബിരിയാണി", cat:"Biriyani", serving:"1 plate · 320 g", grams:320, kcal:635, p:26, c:79, f:23, fibre:5, sugar:5, sodium:1180, tone:2, desc:"Kaima rice dum-cooked with chicken, fried shallots, mint and a whisper of Malabar spice. The pride of Thalassery."},

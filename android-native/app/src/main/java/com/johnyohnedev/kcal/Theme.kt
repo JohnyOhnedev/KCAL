@@ -84,7 +84,7 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "1.5.0"
+const val APP_VERSION = "1.5.1"
 
 /** One complete KCAL colour set. Five ship in the app: four dark moods and one light. */
 data class KcalPalette(

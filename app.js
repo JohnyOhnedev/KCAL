@@ -7,7 +7,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const fmt = n => Math.round(n).toLocaleString("en-IN");
 const KEY = "kcal-v1";
-const APP_VERSION = "1.1.3";
+const APP_VERSION = "1.1.4";
 const iso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const todayISO = () => iso(new Date());
 const addDays = (base,n) => { const d=new Date(base); d.setDate(d.getDate()+n); return d; };
@@ -206,7 +206,8 @@ function macroRows(el, t, compact){
   ];
   el.innerHTML = (compact? rows.slice(0,3) : rows).map(([label,val,target,cls,u])=>{
     const pct=Math.min(100, target? val/target*100:0);
-    return `<div class="macro-row"><div class="m-top"><span>${label}</span><span><b>${Math.round(val)}${u}</b> / ${target}${u}</span></div>
+    const over = label!=="Fibre" && target>0 && val>target;
+    return `<div class="macro-row${over?" over":""}"><div class="m-top"><span>${label}${over?` <em class="over-tag">OVER</em>`:""}</span><span><b>${Math.round(val)}${u}</b> / ${target}${u}</span></div>
       <div class="m-bar"><div class="m-fill ${cls}" data-w="${pct}"></div></div></div>`;
   }).join("");
   requestAnimationFrame(()=>requestAnimationFrame(()=>{

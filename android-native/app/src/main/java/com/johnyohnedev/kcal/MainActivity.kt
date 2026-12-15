@@ -448,26 +448,40 @@ private fun HeroStat(label: String, value: String) {
 }
 
 @Composable
-private fun MacroTile(label: String, value: Double, target: Int, unit: String, color: Color) {
+private fun MacroTile(label: String, value: Double, target: Int, unit: String, color: Color, warnOver: Boolean = true) {
+    val over = warnOver && target > 0 && value > target
+    val pulse = rememberOverPulse(over)
+    val accent = if (over) OverRed else color
+    val pct = if (target > 0) (value / target * 100).roundToInt() else 0
     Column(
         Modifier.width(146.dp).height(132.dp).clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(color.copy(alpha = 0.30f), color.copy(alpha = 0.10f), InkCard)))
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = if (over) 0.24f + 0.18f * pulse else 0.30f), accent.copy(alpha = 0.10f), InkCard)))
             .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent)))
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.04f))), RoundedCornerShape(22.dp))
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    if (over) listOf(OverRed.copy(alpha = 0.45f + 0.55f * pulse), OverRed.copy(alpha = 0.25f + 0.35f * pulse))
+                    else listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.04f))
+                ),
+                RoundedCornerShape(22.dp)
+            )
             .padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Cream.copy(alpha = 0.88f))
-            val pct = if (target > 0) (value / target * 100).roundToInt() else 0
-            Text("$pct%", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Cream.copy(alpha = 0.6f))
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = if (over) OverRed.copy(alpha = 0.78f + 0.22f * pulse) else Cream.copy(alpha = 0.88f))
+            Text(if (over) "OVER $pct%" else "$pct%", fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                color = if (over) OverRed.copy(alpha = 0.7f + 0.3f * pulse) else Cream.copy(alpha = 0.6f))
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(fmt(value), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Cream, letterSpacing = (-0.5).sp)
+                Text(fmt(value), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
+                    color = if (over) OverRed.copy(alpha = 0.78f + 0.22f * pulse) else Cream,
+                    letterSpacing = (-0.5).sp)
                 Text("/ ${fmtI(target)}$unit", fontSize = 11.sp, color = Cream.copy(alpha = 0.62f), modifier = Modifier.padding(bottom = 3.dp))
             }
-            KcalProgressBar(if (target > 0) (value / target).toFloat() else 0f, color, height = 6)
+            KcalProgressBar(if (target > 0) (value / target).toFloat() else 0f, accent, height = 6)
         }
     }
 }
@@ -633,7 +647,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
                 item { MacroTile("Protein", t.p, proteinGoal, "g", Leaf) }
                 item { MacroTile("Carbs", t.c, carbGoal, "g", Turmeric) }
                 item { MacroTile("Fat", t.f, fatGoal, "g", Clay) }
-                item { MacroTile("Fibre", t.fibre, 28, "g", Color(0xFF63B7C9)) }
+                item { MacroTile("Fibre", t.fibre, 28, "g", Color(0xFF63B7C9), warnOver = false) }
                 item { MacroTile("Sugar", t.sugar, 50, "g", Color(0xFFE0708A)) }
             }
         }

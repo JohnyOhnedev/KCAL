@@ -5,7 +5,11 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -84,7 +88,7 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "1.5.3"
+const val APP_VERSION = "1.5.4"
 
 /** One complete KCAL colour set. Five ship in the app: four dark moods and one light. */
 data class KcalPalette(
@@ -456,14 +460,39 @@ fun KcalProgressBar(
     }
 }
 
+val OverRed = Color(0xFFE5484D)
+
+/** Gentle red pulse used on any macro that goes over its recommended limit. */
 @Composable
-fun MacroBar(label: String, value: Double, target: Int, unit: String, color: Color) {
+fun rememberOverPulse(over: Boolean): Float {
+    if (!over) return 0f
+    val t = rememberInfiniteTransition(label = "overPulse")
+    val a by t.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(550, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "overPulseA"
+    )
+    return a
+}
+
+@Composable
+fun MacroBar(label: String, value: Double, target: Int, unit: String, color: Color, warnOver: Boolean = true) {
+    val over = warnOver && target > 0 && value > target
+    val pulse = rememberOverPulse(over)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Cream)
-            Text("${fmt(value)}$unit / $target$unit", style = MaterialTheme.typography.bodySmall, color = Muted)
+            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                color = if (over) OverRed.copy(alpha = 0.72f + 0.28f * pulse) else Cream)
+            Text(if (over) "OVER · ${fmt(value)}$unit / $target$unit" else "${fmt(value)}$unit / $target$unit",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (over) FontWeight.Bold else FontWeight.Normal,
+                color = if (over) OverRed else Muted)
         }
-        KcalProgressBar(if (target > 0) (value / target).toFloat() else 0f, color)
+        KcalProgressBar(
+            if (target > 0) (value / target).toFloat() else 0f,
+            if (over) OverRed.copy(alpha = 0.68f + 0.32f * pulse) else color
+        )
     }
 }
 

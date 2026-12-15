@@ -255,6 +255,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .macro-row{margin-top:12px}
 .macro-row .m-top{display:flex; justify-content:space-between; font-size:12px; font-weight:700; margin-bottom:5px}
 .macro-row .m-top b{font-weight:800}
+.over-tag{font-style:normal; font-size:9px; font-weight:800; letter-spacing:.08em; color:#FFF; background:#E5484D;
+  padding:1px 6px; border-radius:99px; margin-left:4px; animation:overFlash .8s ease-in-out infinite}
+.macro-row.over .m-top{color:#FF6B6B}
+.macro-row.over .m-fill{background:linear-gradient(90deg,#9F1D24,#E5484D)!important; animation:overFlash .8s ease-in-out infinite}
+@keyframes overFlash{0%,100%{opacity:.42}50%{opacity:1}}
 .m-bar{height:7px; border-radius:99px; background:var(--track); overflow:hidden}
 .m-fill{height:100%; border-radius:99px; width:100%; transform-origin:left center; transform:scaleX(0);
   transition:transform .62s var(--ease); will-change:transform}

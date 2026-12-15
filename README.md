@@ -4,10 +4,11 @@ A free, mobile-first calorie tracker built for Kerala food. No subscription, no 
 
 KCAL ships in two builds from one food database: a **native Android app** (Kotlin + Jetpack Compose, the current primary build) and the original **web/PWA app** — plus a legacy WebView APK kept for the web build's barcode lookup.
 
-> **Current version: v1.5.3** (versionCode 13, on `main`) · **Latest published release: [v1.5.3](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.5.3)** · **1,700 foods** · Android 7.0+ (minSdk 24)
+> **Current version: v1.5.4** (versionCode 14, on `main`) · **Latest published release: [v1.5.4](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.5.4)** · **1,700 foods** · Android 7.0+ (minSdk 24)
 
 ## What's new
 
+- **v1.5.4** — **Over-limit macro alerts**: macro tiles and bars flash red and show OVER when Protein, Carbs, Fat or Sugar goes above its recommended limit (Fibre is excluded). Works on Today and Progress in both native and web. Version bumped to **1.5.4** (versionCode 14).
 - **v1.5.3** — **Faster theme notice**: the theme-change popup is now an in-app notice that fades fast and is replaced at once when you tap another theme, so it never shows a previous theme name. Other toasts cancel the one before them. Version bumped to **1.5.3** (versionCode 13).
 - **v1.5.2** — **Weight-based macros in “Your day at a glance”**: “Use recommended” now saves protein (body weight × goal rate), carbs and fat targets from your body profile, not just calories and water. The Today macro tiles, Progress bars, food-sheet percentages and achievements all use these targets. The You planner shows Carbs / day and Fat / day too. Changing the daily goal by hand returns to the default calorie split. Version bumped to **1.5.2** (versionCode 12).
 - **v1.5.1** — **Cleaner You tab and smoother motion**: the **Appearance** (themes) card and the **App updates** card now sit at the bottom of the You tab, after Export / Import / Share / Reset. The input fields were rebuilt: the old floating label drew a dark box behind Age, Height, Weight and Target weight, so the label now sits above the box with no box and no cut in the border. Every input field animates on focus (border, fill, label and icon colours, a small lift), theme chips and time-picker chips glide between states, the update card cross-fades its status, and a theme change now fades in softly while the background glow colours move to the new theme. Version bumped to **1.5.1** (versionCode 11).
@@ -53,7 +54,7 @@ Then open `http://<your-computer-ip>:8000` on your phone (same Wi-Fi) and use **
 
 ## Build from source
 
-**Native Android app** (current build, v1.5.3) — prerequisites: JDK 17 + Android SDK 34.
+**Native Android app** (current build, v1.5.4) — prerequisites: JDK 17 + Android SDK 34.
 
 ```powershell
 cd android-native

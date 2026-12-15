@@ -3,11 +3,8 @@ package com.johnyohnedev.kcal
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -41,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -80,7 +78,7 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "1.3.1"
+const val APP_VERSION = "1.4.0"
 
 // KCAL palette — obsidian black glass with Kerala turmeric, leaf, clay and backwater teal accents
 val Cream = Color(0xFFF5F3EE)
@@ -144,14 +142,14 @@ val TileGradients = listOf(
 )
 
 val FoodEmoji = mapOf(
-    "Breakfast" to "🍳", "Lunch" to "🍛", "Snacks" to "🍢", "Drinks" to "🥤", "Dinner" to "🍽️",
+    "Breakfast" to "🍳", "Lunch" to "🍛", "Biriyani" to "🍛", "Arabic" to "🥙", "Snacks" to "🍢", "Drinks" to "🥤", "Dinner" to "🍽️",
     "Indian" to "🍛", "Italian" to "🍝", "Japanese" to "🍣", "Chinese" to "🥟", "Mexican" to "🌮",
     "American" to "🍔", "Middle Eastern" to "🥙", "Thai" to "🍜", "Korean" to "🍲",
     "Mediterranean" to "🥗", "European" to "🥖", "African" to "🍲", "Soups" to "🍜",
     "Seafood" to "🐟", "Healthy" to "🥗", "Fruits" to "🍌", "Desserts" to "🍮"
 )
 
-val CATS = listOf("All", "Favourites", "Breakfast", "Lunch", "Snacks", "Drinks", "Dinner", "Indian", "Italian", "Japanese", "Chinese", "Mexican", "American", "Middle Eastern", "Thai", "Korean", "Mediterranean", "European", "African", "Soups", "Seafood", "Healthy", "Fruits", "Desserts", "Mine")
+val CATS = listOf("All", "Favourites", "Breakfast", "Lunch", "Biriyani", "Arabic", "Snacks", "Drinks", "Dinner", "Indian", "Italian", "Japanese", "Chinese", "Mexican", "American", "Middle Eastern", "Thai", "Korean", "Mediterranean", "European", "African", "Soups", "Seafood", "Healthy", "Fruits", "Desserts", "Mine")
 val MEALS = listOf("Breakfast", "Lunch", "Evening", "Dinner")
 
 fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
@@ -175,17 +173,24 @@ fun Modifier.pressable(enabled: Boolean = true, onClick: () -> Unit): Modifier {
         .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
 }
 
-/** Staggered rise-and-fade entrance for cards and rows. */
+/** Quick, capped rise-and-fade entrance — keeps screen switches snappy, never sluggish. */
 @Composable
 fun Modifier.staggerIn(index: Int = 0, key: Any? = Unit): Modifier {
     var shown by remember(key) { mutableStateOf(false) }
     LaunchedEffect(key) {
-        delay((index.coerceIn(0, 9) * 45).toLong())
+        val wait = index.coerceIn(0, 4) * 24L
+        if (wait > 0L) delay(wait)
         shown = true
     }
-    val a by animateFloatAsState(if (shown) 1f else 0f, tween(360), label = "staggerA")
-    val ty by animateFloatAsState(if (shown) 0f else 24f, spring(dampingRatio = 0.82f, stiffness = 260f), label = "staggerY")
-    return this.graphicsLayer { alpha = a; translationY = ty }
+    val a by animateFloatAsState(
+        if (shown) 1f else 0f,
+        tween(220, easing = FastOutSlowInEasing), label = "staggerA"
+    )
+    val ty by animateFloatAsState(
+        if (shown) 0f else 10f,
+        tween(260, easing = FastOutSlowInEasing), label = "staggerY"
+    )
+    return this.graphicsLayer { alpha = a; translationY = ty.dp.toPx() }
 }
 
 @Composable
@@ -400,28 +405,56 @@ fun SmallActionPill(text: String, onClick: () -> Unit, accent: Color = Cream, mo
 }
 
 @Composable
-fun StepperButton(symbol: String, onClick: () -> Unit) {
+fun StepperButton(
+    symbol: String,
+    accent: Color = Cream,
+    emphasized: Boolean = false,
+    onClick: () -> Unit
+) {
+    val tint = if (emphasized) accent else Cream
+    val fill = if (emphasized) accent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.055f)
+    val edge = if (emphasized) accent.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.13f)
     Box(
-        Modifier.size(40.dp).clip(CircleShape).pressable(onClick = onClick)
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
+        Modifier.size(38.dp).clip(CircleShape).pressable(onClick = onClick)
+            .background(fill)
+            .border(1.dp, edge, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Text(symbol, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Cream)
+        Text(symbol, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = tint)
     }
 }
 
+/** Setting stepper: label + big value stacked on the left, − / + grouped on the right (never squeezes the number). */
 @Composable
-fun StepperRow(label: String, sub: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(label, fontWeight = FontWeight.SemiBold, color = Cream, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+fun StepperRow(
+    label: String,
+    sub: String,
+    value: String,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+    accent: Color = Turmeric
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.052f), Color.White.copy(alpha = 0.022f))))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(18.dp))
+            .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Cream, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = accent, letterSpacing = (-0.5).sp,
+                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+                Text(sub, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Muted, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).padding(bottom = 4.dp))
+            }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StepperButton("−", onMinus)
-            Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Cream, modifier = Modifier.width(50.dp), textAlign = TextAlign.Center)
-            StepperButton("+", onPlus)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            StepperButton("−", onClick = onMinus)
+            StepperButton("+", accent = accent, emphasized = true, onClick = onPlus)
         }
     }
 }

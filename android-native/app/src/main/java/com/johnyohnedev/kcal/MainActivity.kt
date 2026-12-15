@@ -8,12 +8,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -70,6 +68,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -136,6 +135,7 @@ fun KcalApp(store: Store) {
     var editFood by remember { mutableStateOf<Food?>(null) }
     val updater = remember { UpdateController(ctx) }
     val scope = rememberCoroutineScope()
+    val screenStates = rememberSaveableStateHolder()
 
     // Silent update check at most twice a day — banner appears if something new is published
     LaunchedEffect(Unit) {
@@ -152,25 +152,30 @@ fun KcalApp(store: Store) {
         AnimatedContent(
             targetState = screen,
             transitionSpec = {
-                val slide = spring<IntOffset>(dampingRatio = 0.9f, stiffness = 340f)
-                val fade = spring<Float>(dampingRatio = 0.9f, stiffness = 340f)
-                if (targetState > initialState)
-                    (slideInHorizontally(slide) { it / 3 } + fadeIn(fade, initialAlpha = 0.4f)) togetherWith
-                        (slideOutHorizontally(slide) { -it / 4 } + fadeOut(fade, targetAlpha = 0.3f))
-                else
-                    (slideInHorizontally(slide) { -it / 3 } + fadeIn(fade, initialAlpha = 0.4f)) togetherWith
-                        (slideOutHorizontally(slide) { it / 4 } + fadeOut(fade, targetAlpha = 0.3f))
+                val forward = targetState > initialState
+                // Outgoing screen leaves quickly; incoming screen fades/slides in once it's almost gone.
+                // No long cross-fade, so two screens never ghost over each other.
+                val enter = fadeIn(tween(190, delayMillis = 60, easing = LinearOutSlowInEasing)) +
+                    slideInHorizontally(tween(260, delayMillis = 40, easing = FastOutSlowInEasing)) { full ->
+                        if (forward) full / 10 else -full / 10
+                    }
+                val exit = fadeOut(tween(90, easing = FastOutLinearInEasing)) +
+                    slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { full ->
+                        if (forward) -full / 24 else full / 24
+                    }
+                enter togetherWith exit
             },
             modifier = Modifier.fillMaxSize(),
             label = "screen"
         ) { target ->
-            val subscribed = version
-            Box(Modifier.fillMaxSize().statusBarsPadding()) {
-                when (target) {
-                    0 -> TodayScreen(store, refresh, version, { screen = 1 }, { addFood = it })
-                    1 -> FoodsScreen(store, refresh, { addFood = it }, { editFood = null; showCustom = true })
-                    2 -> ProgressScreen(store, version)
-                    else -> YouScreen(store, updater, refresh)
+            screenStates.SaveableStateProvider(target) {
+                Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                    when (target) {
+                        0 -> TodayScreen(store, refresh, version, { screen = 1 }, { addFood = it }, { screen = 3 })
+                        1 -> FoodsScreen(store, refresh, { addFood = it }, { editFood = null; showCustom = true })
+                        2 -> ProgressScreen(store, version)
+                        else -> YouScreen(store, updater, refresh)
+                    }
                 }
             }
         }
@@ -229,42 +234,32 @@ fun KcalApp(store: Store) {
 
 @Composable
 fun AmbientBackground() {
-    val inf = rememberInfiniteTransition(label = "ambient")
-    val d by inf.animateFloat(
-        0f, 1f,
-        infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Reverse),
-        label = "drift"
-    )
+    // Static layered glow: same obsidian depth, but zero per-frame relayout/draw cost.
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF090A0D), Ink, Color(0xFF000000))))) {
         Box(
-            Modifier.size(420.dp).align(Alignment.TopStart)
-                .offset { IntOffset((-180 + (d * 80).roundToInt()), (-200 + (d * 45).roundToInt())) }
+            Modifier.size(420.dp).align(Alignment.TopStart).offset(x = (-140).dp, y = (-178).dp)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color(0xFF5B6CFF).copy(alpha = 0.17f), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(Color(0xFF5B6CFF).copy(alpha = 0.16f), Color.Transparent)))
         )
         Box(
-            Modifier.size(320.dp).align(Alignment.TopEnd)
-                .offset { IntOffset((100 - (d * 55).roundToInt()), (-110 + (d * 60).roundToInt())) }
+            Modifier.size(320.dp).align(Alignment.TopEnd).offset(x = 72.dp, y = (-80).dp)
                 .clip(CircleShape)
                 .background(Brush.radialGradient(listOf(Turmeric.copy(alpha = 0.11f), Color.Transparent)))
         )
         Box(
-            Modifier.size(380.dp).align(Alignment.BottomStart)
-                .offset { IntOffset((-150 + (d * 70).roundToInt()), (70 - (d * 35).roundToInt())) }
+            Modifier.size(380.dp).align(Alignment.BottomStart).offset(x = (-115).dp, y = 52.dp)
                 .clip(CircleShape)
                 .background(Brush.radialGradient(listOf(Color(0xFFD9778A).copy(alpha = 0.10f), Color.Transparent)))
         )
         Box(
-            Modifier.size(310.dp).align(Alignment.BottomEnd)
-                .offset { IntOffset((95 - (d * 45).roundToInt()), (50 - (d * 55).roundToInt())) }
+            Modifier.size(310.dp).align(Alignment.BottomEnd).offset(x = 72.dp, y = 22.dp)
                 .clip(CircleShape)
                 .background(Brush.radialGradient(listOf(Water.copy(alpha = 0.13f), Color.Transparent)))
         )
         Box(
-            Modifier.size(280.dp).align(Alignment.Center)
-                .offset { IntOffset(((d - 0.5f) * 40).roundToInt(), (-260 + (d * 60).roundToInt())) }
+            Modifier.size(280.dp).align(Alignment.Center).offset(y = (-230).dp)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.05f), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.045f), Color.Transparent)))
         )
     }
 }
@@ -290,7 +285,7 @@ private fun GlassNavBar(current: Int, onSelect: (Int) -> Unit) {
             LaunchedEffect(current) {
                 indicator.animateTo(
                     targetValue = current.toFloat(),
-                    animationSpec = spring(dampingRatio = 0.58f, stiffness = 150f, visibilityThreshold = 0.001f)
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 300f, visibilityThreshold = 0.001f)
                 )
             }
             Box(
@@ -300,9 +295,9 @@ private fun GlassNavBar(current: Int, onSelect: (Int) -> Unit) {
                     .height(48.dp)
                     .graphicsLayer {
                         val v = abs(indicator.velocity)
-                        val stretch = (v * 0.042f).coerceIn(0f, 0.36f)
+                        val stretch = (v * 0.026f).coerceIn(0f, 0.22f)
                         scaleX = 1f + stretch
-                        scaleY = 1f - stretch * 0.26f
+                        scaleY = 1f - stretch * 0.18f
                     }
                     .shadow(14.dp, CircleShape, clip = false, ambientColor = Water, spotColor = Water)
                     .clip(CircleShape)
@@ -413,7 +408,7 @@ private fun MacroTile(label: String, value: Double, target: Int, unit: String, c
 }
 
 @Composable
-private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFood: () -> Unit, onOpenFood: (Food) -> Unit) {
+private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFood: () -> Unit, onOpenFood: (Food) -> Unit, onOpenProfile: () -> Unit) {
     val ctx = LocalContext.current
     val today = todayKey()
     val logs = remember(version, today) { store.logsOn(today) }
@@ -455,7 +450,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
                     style = MaterialTheme.typography.headlineMedium, color = Cream)
             }
             Box(
-                Modifier.size(46.dp).clip(CircleShape)
+                Modifier.size(46.dp).clip(CircleShape).pressable(onClick = onOpenProfile)
                     .background(Brush.linearGradient(listOf(Color(0xFF2B2F37), Color(0xFF111318))))
                     .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.Transparent)))
                     .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.08f))), CircleShape),
@@ -555,17 +550,21 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
         val glasses = store.water[today] ?: 0
         SectionCard(index = 2) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Water", style = MaterialTheme.typography.titleMedium, color = Cream)
-                    Text("$glasses / ${store.waterGoal} glasses · ${"%.2f".format(glasses * store.glassMl / 1000.0)} L",
-                        style = MaterialTheme.typography.bodySmall, color = Muted)
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("$glasses", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, color = Water, letterSpacing = (-0.6).sp)
+                        Text("/ ${store.waterGoal} glasses · ${"%.2f".format(glasses * store.glassMl / 1000.0)} L",
+                            style = MaterialTheme.typography.bodySmall, color = Muted,
+                            modifier = Modifier.weight(1f, fill = false).padding(bottom = 4.dp),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StepperButton("−") {
                         store.water[today] = max(0, glasses - 1); store.save(); refresh()
                     }
-                    Text("$glasses", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = Cream)
-                    StepperButton("+") {
+                    StepperButton("+", accent = Water, emphasized = true) {
                         store.water[today] = minOf(20, glasses + 1); store.save(); refresh()
                         if (store.water[today] == store.waterGoal) toast(ctx, "Water goal reached")
                     }

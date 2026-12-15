@@ -132,16 +132,20 @@ fun YouScreen(store: Store, updater: UpdateController, refresh: () -> Unit) {
             KcalField(name, { name = it; store.name = it; store.save() }, label = "Your name", modifier = Modifier.fillMaxWidth())
             StepperRow("Daily goal", "kcal / day", fmtI(goal),
                 { goal = max(1200, goal - 100); store.goal = goal; store.save(); refresh() },
-                { goal = minOf(3500, goal + 100); store.goal = goal; store.save(); refresh() })
-            StepperRow("Water goal", "glasses / day · 1 glass = $glassMl ml", "$waterGoal",
+                { goal = minOf(3500, goal + 100); store.goal = goal; store.save(); refresh() },
+                accent = Turmeric)
+            StepperRow("Water goal", "glasses / day", "$waterGoal",
                 { waterGoal = max(3, waterGoal - 1); store.waterGoal = waterGoal; store.save(); refresh() },
-                { waterGoal = minOf(14, waterGoal + 1); store.waterGoal = waterGoal; store.save(); refresh() })
+                { waterGoal = minOf(14, waterGoal + 1); store.waterGoal = waterGoal; store.save(); refresh() },
+                accent = Water)
             StepperRow("Water glass size", "ml per glass", "$glassMl",
                 { glassMl = max(150, glassMl - 50); store.glassMl = glassMl; store.save(); refresh() },
-                { glassMl = minOf(400, glassMl + 50); store.glassMl = glassMl; store.save(); refresh() })
+                { glassMl = minOf(400, glassMl + 50); store.glassMl = glassMl; store.save(); refresh() },
+                accent = Water)
             StepperRow("Sleep goal", "hours / night", "$sleepGoal",
                 { sleepGoal = max(5, sleepGoal - 1); store.sleepGoalH = sleepGoal; store.save(); refresh() },
-                { sleepGoal = minOf(11, sleepGoal + 1); store.sleepGoalH = sleepGoal; store.save(); refresh() })
+                { sleepGoal = minOf(11, sleepGoal + 1); store.sleepGoalH = sleepGoal; store.save(); refresh() },
+                accent = Leaf)
         }
 
         UpdatesCard(store, updater)

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -194,17 +193,17 @@ fun FoodsScreen(store: Store, refresh: () -> Unit, onOpenFood: (Food) -> Unit, o
                 }
             }
         }
-        itemsIndexed(foods, key = { _, f -> f.id }) { index, f ->
-            FoodRow(store, f, index) { onOpenFood(f) }
+        items(foods, key = { it.id }) { f ->
+            FoodRow(store, f) { onOpenFood(f) }
         }
     }
 }
 
 @Composable
-private fun FoodRow(store: Store, food: Food, index: Int, onOpen: () -> Unit) {
+private fun FoodRow(store: Store, food: Food, onOpen: () -> Unit) {
     val fav = store.favs.contains(food.id)
     Row(
-        Modifier.fillMaxWidth().staggerIn(index, food.id).glass(RoundedCornerShape(18.dp), tintAlpha = 0.74f, sheen = 0.06f)
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), tintAlpha = 0.74f, sheen = 0.06f)
             .pressable(onClick = onOpen)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,

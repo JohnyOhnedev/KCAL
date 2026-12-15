@@ -40,7 +40,7 @@ function seedSleep(){
 let state;
 try{ state = JSON.parse(localStorage.getItem(KEY)) || null; }catch(e){ state=null; }
 if(!state || typeof state!=="object"){
-  state = { goal:2000, waterGoal:8, sleepGoalH:8, theme:"dark", name:"", water:{}, logs:{}, custom:[], history:seedHistory(), sleep:seedSleep(),
+  state = { goal:2000, waterGoal:8, sleepGoalH:8, theme:"dark", name:"", water:{}, logs:{}, custom:[], favs:[], glassMl:250, history:seedHistory(), sleep:seedSleep(),
     body:{sex:"male", age:24, height:175, weight:70, activity:"1.55", pace:"500", goal:"maintain"},
     weights:{}, fast:null, fastLog:[] };
 }
@@ -50,6 +50,8 @@ if(!state.sleepGoalH) state.sleepGoalH = 8;
 if(!state.body || typeof state.body!=="object") state.body = {sex:"male", age:24, height:175, weight:70, activity:"1.55", pace:"500", goal:"maintain"};
 if(!state.weights) state.weights = {};
 if(!state.body.targetWeight) state.body.targetWeight = state.body.weight || 70;
+if(!state.favs) state.favs = [];
+if(!state.glassMl) state.glassMl = 250;
 if(!("fast" in state)) state.fast = null;
 if(!state.fastLog) state.fastLog = [];
 if(state.theme!=="light") state.theme = "dark";
@@ -58,6 +60,9 @@ const allFoods = () => window.KCAL_FOODS.concat(state.custom);
 const todayLogs = () => state.logs[todayISO()] || [];
 
 /* ── Toast ─────────────────────────────────────────────── */
+let userGestured=false;
+addEventListener("pointerdown",()=>{ userGestured=true; },{capture:true});
+function buzz(ms){ try{ if(userGestured && navigator.vibrate) navigator.vibrate(ms); }catch(e){} }
 let toastTimer;
 function toast(msg){
   const t=$("#toast"); t.textContent=msg; t.classList.add("show");
@@ -145,6 +150,7 @@ function go(view){
   $$(".tab").forEach(t=>t.classList.toggle("active", t.dataset.nav===view));
   $("#screen").scrollTo({top:0, behavior:"smooth"});
   setIndicator(view, changed);
+  if(changed) buzz(6);
   if(view==="progress") renderProgress();
 }
 let resizeDeb;
@@ -361,7 +367,8 @@ function renderToday(){
   window.KCAL_MEALS.forEach(meal=>{
     const items=groups[meal]; if(!items || !items.length) return;
     const sub=items.reduce((a,l)=>a+l.kcal*l.qty,0);
-    html+=`<div class="meal-group"><div class="meal-group-head"><b>${meal}</b><span>${fmt(sub)} kcal</span></div>`;
+    const mt=totals(items);
+    html+=`<div class="meal-group"><div class="meal-group-head"><b>${meal}</b><span>${fmt(sub)} kcal</span></div><div class="meal-macros">P ${Math.round(mt.p)}g · C ${Math.round(mt.c)}g · F ${Math.round(mt.f)}g · Fibre ${Math.round(mt.fibre)}g · Sugar ${Math.round(mt.sugar)}g</div>`;
     items.forEach((l,idx)=>{
       const tone=window.KCAL_TONES[l.tone||0];
       html+=`<div class="log-item glass" style="animation-delay:${idx*0.04}s">
@@ -389,7 +396,7 @@ function renderToday(){
 /* ── Water (glasses + litres) ──────────────────────────── */
 function waterGlasses(){ return state.water[todayISO()] || 0; }
 function paintWater(){
-  const g=waterGlasses(), goal=state.waterGoal, ml=g*250, goalMl=goal*250;
+  const g=waterGlasses(), goal=state.waterGoal, glass=state.glassMl||250, ml=g*glass, goalMl=goal*glass;
   const fill=$("#waterFill");
   fill.style.height = Math.min(100, g/goal*100) + "%";
   fill.classList.toggle("empty", g===0);
@@ -617,19 +624,32 @@ let activeCat="All", query="";
 function renderChips(){
   const wrap=$("#categoryChips");
   wrap.innerHTML = window.KCAL_CATS.map(c=>
-    `<button class="chip ${c===activeCat?"sel":""}" data-cat="${esc(c)}">${c==="Mine"?"Mine ✦":esc(c)}</button>`).join("");
+    `<button class="chip ${c===activeCat?"sel":""}" data-cat="${esc(c)}">${c==="Mine"?"Mine ✦":c==="Favourites"?"★ Favourites":esc(c)}</button>`).join("");
   wrap.querySelectorAll(".chip").forEach(ch=>ch.addEventListener("click",()=>{
     activeCat=ch.dataset.cat; renderChips(); renderFoods();
   }));
 }
+let sortMode=0;
+const SORT_LABELS=["Default","Kcal ↑","Kcal ↓","Protein"];
 function filteredFoods(){
   const q=query.trim().toLowerCase();
-  return allFoods().filter(f=>{
-    const inCat = activeCat==="All" || (activeCat==="Mine" ? f.custom : f.cat===activeCat);
+  const out=allFoods().filter(f=>{
+    const inCat = activeCat==="All" || (activeCat==="Mine" ? f.custom
+      : activeCat==="Favourites" ? state.favs.includes(f.id)
+      : f.cat===activeCat);
     const hay=(f.name+" "+(f.ml||"")+" "+f.cat+" "+f.serving).toLowerCase();
     return inCat && (!q || hay.includes(q));
   });
+  if(sortMode===1) out.sort((a,b)=>a.kcal-b.kcal);
+  else if(sortMode===2) out.sort((a,b)=>b.kcal-a.kcal);
+  else if(sortMode===3) out.sort((a,b)=>(b.p||0)-(a.p||0));
+  return out;
 }
+$("#sortBtn").addEventListener("click",()=>{
+  sortMode=(sortMode+1)%SORT_LABELS.length;
+  $("#sortBtn").textContent="Sort: "+SORT_LABELS[sortMode];
+  buzz(6); renderFoods();
+});
 function foodCardHTML(f,i){
   const tone=window.KCAL_TONES[f.tone||0];
   return `<button class="food-card glass" data-id="${esc(f.id)}" style="animation-delay:${Math.min(i,12)*0.04}s">
@@ -713,6 +733,8 @@ function openSheet(food){
   $("#sheetSub").textContent=`${food.ml||""} · ${food.serving}`;
   $("#sheetDesc").textContent=food.desc||"";
   $("#sheetDelete").hidden = !food.custom;
+  $("#sheetEdit").hidden = !food.custom;
+  paintFavBtn();
   paintSheetControls();
   openLayer("#sheet");
 }
@@ -720,10 +742,16 @@ function paintSheetControls(){
   if(!sheetFood) return;
   const f=sheetFood, g=v=>Math.round((v||0)*sheetQty);
   $("#sheetMacros").innerHTML=[
-    ["Calories", fmt(f.kcal*sheetQty)+" kcal"],["Protein", g(f.p)+" g"],["Carbs", g(f.c)+" g"],
-    ["Fat", g(f.f)+" g"],["Fibre", g(f.fibre)+" g"],["Sugar", g(f.sugar)+" g"],
+    ["Calories", fmt(f.kcal*sheetQty)+" kcal"],["Protein", g(f.p)+" g · "+Math.round((f.p||0)*sheetQty/(state.goal*0.18/4)*100)+"%"],["Carbs", g(f.c)+" g · "+Math.round((f.c||0)*sheetQty/(state.goal*0.5/4)*100)+"%"],
+    ["Fat", g(f.f)+" g · "+Math.round((f.f||0)*sheetQty/(state.goal*0.32/9)*100)+"%"],["Fibre", g(f.fibre)+" g"],["Sugar", g(f.sugar)+" g"],
     ["Sodium", fmt((f.sodium||0)*sheetQty)+" mg"],["Per serving", f.serving.split("·")[0].trim()],["Category", f.cat]
   ].map(([k,v])=>`<div><strong>${esc(String(v))}</strong><small>${esc(k)}</small></div>`).join("");
+  const perEl=$("#sheetPer100");
+  if(sheetServingGrams){
+    const k=100/sheetServingGrams;
+    perEl.hidden=false;
+    perEl.textContent=`Per 100 g: ${fmt(f.kcal*k)} kcal · P ${Math.round((f.p||0)*k)} g · C ${Math.round((f.c||0)*k)} g · F ${Math.round((f.f||0)*k)} g`;
+  } else perEl.hidden=true;
   $("#sheetKcal").textContent=fmt(f.kcal*sheetQty)+" kcal";
   $$("#portionRow button").forEach(b=>b.classList.toggle("sel", !sheetGramsMode && parseFloat(b.dataset.qty)===sheetQty));
   $$("#mealRow button").forEach(b=>b.classList.toggle("sel", b.dataset.meal===sheetMeal));
@@ -743,6 +771,32 @@ $("#sheetDelete").addEventListener("click",()=>{
   save(); closeLayers(); renderFoods();
   toast("Deleted " + sheetFood.name);
 });
+function paintFavBtn(){
+  const on = sheetFood && state.favs.includes(sheetFood.id);
+  $("#sheetFav").textContent = on ? "★" : "☆";
+  $("#sheetFav").classList.toggle("fav-on", !!on);
+}
+$("#sheetFav").addEventListener("click",()=>{
+  if(!sheetFood) return;
+  const at=state.favs.indexOf(sheetFood.id);
+  if(at>-1){ state.favs.splice(at,1); toast("Removed from favourites"); }
+  else { state.favs.push(sheetFood.id); toast("Added to ★ Favourites"); buzz(10); }
+  save(); paintFavBtn();
+  if(activeCat==="Favourites"){ renderChips(); renderFoods(); }
+});
+$("#sheetEdit").addEventListener("click",()=>{
+  if(!sheetFood || !sheetFood.custom) return;
+  const f=sheetFood;
+  editingCustomId=f.id;
+  $("#customName").value=f.name;
+  $("#customGrams").value=f.grams||servingGramsOf(f)||"";
+  $("#customServing").value=(f.serving||"").replace(/\s*·\s*\d+\s*(g|ml)$/,"");
+  $("#customKcal").value=f.kcal;
+  $("#customCat").value=f.cat;
+  $("#customP").value=f.p||""; $("#customC").value=f.c||""; $("#customF").value=f.f||"";
+  $("#customFibre").value=f.fibre||""; $("#customSugar").value=f.sugar||""; $("#customSodium").value=f.sodium||"";
+  closeLayers(); openLayer("#customSheet");
+});
 $("#sheetAdd").addEventListener("click",()=>{
   if(!sheetFood) return;
   const f=sheetFood, key=todayISO();
@@ -752,7 +806,7 @@ $("#sheetAdd").addEventListener("click",()=>{
     kcal:f.kcal, p:f.p||0, c:f.c||0, f:f.f||0, fibre:f.fibre||0, sugar:f.sugar||0, sodium:f.sodium||0,
     tone:f.tone||0, cat:f.cat, glyph:glyphOf(f.ml||f.name)
   });
-  save(); closeLayers(); renderAll();
+  save(); closeLayers(); renderAll(); buzz(12);
   toast(`Added ${f.name} · ${fmt(f.kcal*sheetQty)} kcal`);
   go("today");
 });
@@ -771,10 +825,11 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeLayers(); });
 /* ── Custom / manual food ──────────────────────────────── */
 function paintCustomCats(){
   const sel=$("#customCat");
-  sel.innerHTML = window.KCAL_CATS.filter(c=>c!=="All"&&c!=="Mine")
+  sel.innerHTML = window.KCAL_CATS.filter(c=>c!=="All"&&c!=="Mine"&&c!=="Favourites")
     .map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
 }
-$("#customFoodBtn").addEventListener("click",()=>openLayer("#customSheet"));
+$("#customFoodBtn").addEventListener("click",()=>{ editingCustomId=null; openLayer("#customSheet"); });
+let editingCustomId=null;
 const num = id => { const v=parseFloat($(id).value); return isFinite(v) && v>0 ? v : 0; };
 $("#customSave").addEventListener("click",()=>{
   const name=$("#customName").value.trim(),
@@ -782,15 +837,26 @@ $("#customSave").addEventListener("click",()=>{
         kcal=parseFloat($("#customKcal").value);
   if(!name || !kcal || kcal<=0){ toast("Give it a name and calories"); return; }
   const cat=$("#customCat").value || "Lunch";
-  state.custom.push({
-    id:"custom-"+Date.now(), name, ml:name, cat, custom:true, tone: state.custom.length % 6,
-    serving, kcal:Math.round(kcal),
+  const gramsW=num("#customGrams");
+  const servingFinal = gramsW>0 && !/\d+\s*(g|ml)\b/.test(serving) ? `${serving} · ${Math.round(gramsW)} g` : serving;
+  const entry={
+    name, ml:name, cat, custom:true,
+    serving:servingFinal, kcal:Math.round(kcal),
     p:num("#customP"), c:num("#customC"), f:num("#customF"),
     fibre:num("#customFibre"), sugar:num("#customSugar"), sodium:num("#customSodium"),
     desc:"Your own food, saved on this phone. KCAL never locks your meals behind a paywall."
-  });
+  };
+  if(gramsW>0) entry.grams=Math.round(gramsW);
+  if(editingCustomId){
+    const idx=state.custom.findIndex(x=>x.id===editingCustomId);
+    if(idx>-1){ entry.id=editingCustomId; entry.tone=state.custom[idx].tone||0; state.custom[idx]=entry; }
+    else { entry.id="custom-"+Date.now(); entry.tone=state.custom.length%6; state.custom.push(entry); }
+  } else {
+    entry.id="custom-"+Date.now(); entry.tone=state.custom.length%6; state.custom.push(entry);
+  }
+  editingCustomId=null;
   save(); closeLayers(); activeCat="Mine"; renderChips(); renderFoods();
-  ["#customName","#customServing","#customKcal","#customP","#customC","#customF","#customFibre","#customSugar","#customSodium"]
+  ["#customName","#customServing","#customKcal","#customGrams","#customP","#customC","#customF","#customFibre","#customSugar","#customSodium"]
     .forEach(id=>{ $(id).value=""; });
   toast("Saved — find it under “Mine”");
 });
@@ -816,7 +882,7 @@ async function lookupBarcode(code){
     const name=[pr.product_name, pr.brands].filter(Boolean).join(" · ") || ("Barcode "+code);
     const kcal=Math.round(num("energy-kcal_100g","energy-kcal"));
     if(!kcal) throw new Error("no nutrition");
-    stopBarcodeScan(); closeLayers(); openLayer("#customSheet");
+    stopBarcodeScan(); closeLayers(); editingCustomId=null; openLayer("#customSheet");
     $("#customName").value=name.slice(0,60);
     $("#customServing").value="100 g";
     $("#customKcal").value=kcal;
@@ -988,7 +1054,7 @@ function calcPlan(){
     bmr:Math.round(bmr), tdee:Math.round(tdee),
     cut:Math.max(floor,Math.round(cutRaw)), bulk:Math.round(bulkRaw),
     target, protein:Math.round(w*perKg), perKg,
-    waterMl:Math.round(w*35), glasses:Math.max(3, Math.min(14, Math.round(w*35/250))),
+    waterMl:Math.round(w*35), glasses:Math.max(3, Math.min(14, Math.round(w*35/(state.glassMl||250)))),
     targetW, weeklyRate:Math.round(weeklyRate*100)/100, etaWeeks };
 }
 function paintPlan(){
@@ -1100,6 +1166,8 @@ function paintProfile(){
   $("#nameInput").value=state.name||"";
   $("#goalValue").textContent=fmt(state.goal);
   $("#waterGoalValue").textContent=state.waterGoal;
+  $("#glassValue").textContent=state.glassMl||250;
+  $("#waterGlassNote").textContent=`1 glass = ${state.glassMl||250} ml`;
   $("#sleepGoalValue").textContent=state.sleepGoalH;
 }
 $("#nameInput").addEventListener("input",e=>{ state.name=e.target.value.trim(); save(); paintHeader(); });
@@ -1107,6 +1175,8 @@ $("#goalMinus").addEventListener("click",()=>{ state.goal=Math.max(1200,state.go
 $("#goalPlus").addEventListener("click",()=>{ state.goal=Math.min(3500,state.goal+100); save(); paintProfile(); renderAll(); });
 $("#waterGoalMinus").addEventListener("click",()=>{ state.waterGoal=Math.max(3,state.waterGoal-1); save(); paintProfile(); paintWater(); });
 $("#waterGoalPlus").addEventListener("click",()=>{ state.waterGoal=Math.min(14,state.waterGoal+1); save(); paintProfile(); paintWater(); });
+$("#glassMinus").addEventListener("click",()=>{ state.glassMl=Math.max(150,(state.glassMl||250)-50); save(); paintProfile(); paintWater(); paintPlan(); });
+$("#glassPlus").addEventListener("click",()=>{ state.glassMl=Math.min(400,(state.glassMl||250)+50); save(); paintProfile(); paintWater(); paintPlan(); });
 $("#sleepGoalMinus").addEventListener("click",()=>{ state.sleepGoalH=Math.max(5,state.sleepGoalH-1); save(); paintProfile(); paintSleepLive(); });
 $("#sleepGoalPlus").addEventListener("click",()=>{ state.sleepGoalH=Math.min(11,state.sleepGoalH+1); save(); paintProfile(); paintSleepLive(); });
 $("#resetBtn").addEventListener("click",()=>{

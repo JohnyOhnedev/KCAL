@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,550;0,9..144,650;1,9..144,500&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Malayalam:wght@400;600;700&family=Noto+Serif+Malayalam:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 
@@ -27,7 +27,7 @@
   <h1>Eat like home.<br><em>Track like it matters.</em></h1>
   <p class="lede">Puttu and kadala, matta rice and meen mulakittathu, pazham pori at four o’clock. KCAL knows the food you actually eat — accurately, and free forever.</p>
   <ul class="showcase-points">
-    <li><b>366 foods, one menu</b><span>Kerala classics, pan-Indian favourites and world flavours — with full macros.</span></li>
+    <li><b>442 foods, one menu</b><span>Kerala classics, pan-Indian favourites and world flavours — with full macros.</span></li>
     <li><b>No subscription. Ever.</b><span>No paywalled database, no region-locked meals.</span></li>
     <li><b>Yours, on your phone.</b><span>Everything stays on your device. Add it to your home screen.</span></li>
   </ul>
@@ -214,7 +214,7 @@
 
       <div class="chips rise" id="categoryChips" style="--d:.14s"></div>
 
-      <div class="foods-meta rise" style="--d:.18s"><span id="foodCount"></span><span style="display:flex;gap:14px"><button class="text-btn" id="barcodeBtn">Barcode</button><button class="text-btn" id="customFoodBtn">+ My own food</button></span></div>
+      <div class="foods-meta rise" style="--d:.18s"><span id="foodCount"></span><span style="display:flex;gap:14px"><button class="text-btn" id="sortBtn">Sort: Default</button><button class="text-btn" id="barcodeBtn">Barcode</button><button class="text-btn" id="customFoodBtn">+ My own food</button></span></div>
       <div id="recentWrap" hidden>
         <div class="foods-meta" style="margin-bottom:6px"><span>Recently eaten</span></div>
         <div class="recent-row" id="recentRow"></div>
@@ -292,11 +292,19 @@
           </div>
         </div>
         <div class="stepper-row">
-          <div><strong>Water goal</strong><small>glasses / day · 1 glass = 250 ml</small></div>
+          <div><strong>Water goal</strong><small>glasses / day · <span id="waterGlassNote">1 glass = 250 ml</span></small></div>
           <div class="stepper">
             <button id="waterGoalMinus" aria-label="Fewer glasses">−</button>
             <span id="waterGoalValue">8</span>
             <button id="waterGoalPlus" aria-label="More glasses">+</button>
+          </div>
+        </div>
+        <div class="stepper-row">
+          <div><strong>Water glass size</strong><small>ml per glass</small></div>
+          <div class="stepper">
+            <button id="glassMinus" aria-label="Smaller glass">−</button>
+            <span id="glassValue">250</span>
+            <button id="glassPlus" aria-label="Bigger glass">+</button>
           </div>
         </div>
         <div class="stepper-row">
@@ -428,9 +436,11 @@
         <h3 id="sheetName">Food</h3>
         <p id="sheetSub">—</p>
       </div>
+      <button class="close-btn" id="sheetFav" aria-label="Favourite">☆</button>
       <button class="close-btn" id="sheetClose" aria-label="Close">✕</button>
     </div>
     <p class="sheet-desc" id="sheetDesc"></p>
+    <p class="sheet-per100" id="sheetPer100" hidden></p>
     <div class="sheet-macros" id="sheetMacros"></div>
 
     <p class="sheet-label">How much?</p>
@@ -456,6 +466,7 @@
     </div>
 
     <button class="add-btn" id="sheetAdd"><span>Add food</span><strong id="sheetKcal">0 kcal</strong></button>
+    <button class="sheet-delete" id="sheetEdit" hidden>Edit my food</button>
     <button class="sheet-delete" id="sheetDelete" hidden>Delete my food</button>
   </div>
 
@@ -488,6 +499,7 @@
       <label class="field"><span>Calories (kcal)</span><input id="customKcal" type="number" min="1" inputmode="numeric" placeholder="180"></label>
     </div>
     <label class="field"><span>Category</span><select id="customCat"></select></label>
+    <label class="field" style="max-width:49%"><span>Serving weight (g)</span><input id="customGrams" type="number" min="1" inputmode="numeric" placeholder="e.g. 150"></label>
     <p class="sheet-label">Macros per serving <span class="label-note">(optional — g, sodium in mg)</span></p>
     <div class="macro-inputs">
       <label class="field compact"><span>Protein g</span><input id="customP" type="number" min="0" inputmode="decimal" placeholder="0"></label>
@@ -503,7 +515,7 @@
   <div class="toast" id="toast" role="status"></div>
 </div>
 
-<script src="data.js?v=6"></script>
-<script src="app.js?v=11"></script>
+<script src="data.js?v=7"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

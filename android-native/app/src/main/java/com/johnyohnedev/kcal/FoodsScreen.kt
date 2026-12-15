@@ -72,8 +72,8 @@ fun KcalDialog(onDismiss: () -> Unit, content: @Composable androidx.compose.foun
         Surface(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(max = 730.dp).imePadding(),
             shape = RoundedCornerShape(28.dp),
-            color = Color(0xFF0F1B15),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+            color = Color(0xFF0C0D11),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
             shadowElevation = 24.dp,
             tonalElevation = 0.dp
         ) {
@@ -166,7 +166,7 @@ fun FoodsScreen(store: Store, refresh: () -> Unit, onOpenFood: (Food) -> Unit, o
                         sortIdx = (sortIdx + 1) % sortLabels.size
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }, accent = Turmeric)
-                    SmallActionPill("+ My food", onClick = onCustom, accent = Leaf)
+                    SmallActionPill("+ My food", onClick = onCustom, accent = Cream)
                 }
             }
         }
@@ -204,9 +204,7 @@ fun FoodsScreen(store: Store, refresh: () -> Unit, onOpenFood: (Food) -> Unit, o
 private fun FoodRow(store: Store, food: Food, index: Int, onOpen: () -> Unit) {
     val fav = store.favs.contains(food.id)
     Row(
-        Modifier.fillMaxWidth().staggerIn(index, food.id).clip(RoundedCornerShape(18.dp))
-            .background(InkRaised)
-            .border(1.dp, Color.White.copy(alpha = 0.055f), RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth().staggerIn(index, food.id).glass(RoundedCornerShape(18.dp), tintAlpha = 0.74f, sheen = 0.06f)
             .pressable(onClick = onOpen)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -229,10 +227,10 @@ private fun FoodRow(store: Store, food: Food, index: Int, onOpen: () -> Unit) {
             Text("kcal", fontSize = 9.5.sp, color = Dim, fontWeight = FontWeight.Bold)
         }
         Box(
-            Modifier.size(36.dp).clip(CircleShape).pressable(onClick = onOpen).background(Leaf),
+            Modifier.size(36.dp).clip(CircleShape).pressable(onClick = onOpen).background(Cream),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Add, contentDescription = "Log", tint = Color(0xFF06170D), modifier = Modifier.size(19.dp))
+            Icon(Icons.Filled.Add, contentDescription = "Log", tint = Ink, modifier = Modifier.size(19.dp))
         }
     }
 }

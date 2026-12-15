@@ -80,20 +80,35 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "1.3.0"
+const val APP_VERSION = "1.3.1"
 
-// KCAL palette — creamy sage base with Kerala turmeric, leaf, clay and backwater teal accents
-val Cream = Color(0xFFF4F1E6)
+// KCAL palette — obsidian black glass with Kerala turmeric, leaf, clay and backwater teal accents
+val Cream = Color(0xFFF5F3EE)
 val Turmeric = Color(0xFFF2B857)
 val Leaf = Color(0xFF4DBB7C)
-val LeafDeep = Color(0xFF1F6A46)
+val LeafDeep = Color(0xFF1D3D2E)
 val Clay = Color(0xFFE89A72)
 val Water = Color(0xFF55B4D0)
-val Ink = Color(0xFF070D0A)
-val InkRaised = Color(0xFF101A15)
-val InkCard = Color(0xFF0D1712)
-val Muted = Color(0xFFA7B8AD)
-val Dim = Color(0xFF6F8277)
+val Ink = Color(0xFF030304)
+val InkRaised = Color(0xFF0D0E12)
+val InkCard = Color(0xFF101216)
+val InkGlass = Color(0xFF07080B)
+val Muted = Color(0xFFA8AFB9)
+val Dim = Color(0xFF707782)
+
+/** Translucent black-glass surface: tinted base, soft top sheen and a lit top edge. */
+fun Modifier.glass(
+    shape: Shape,
+    tint: Color = InkGlass,
+    tintAlpha: Float = 0.78f,
+    sheen: Float = 0.08f,
+    topBorder: Float = 0.20f,
+    bottomBorder: Float = 0.05f
+): Modifier = this
+    .clip(shape)
+    .background(tint.copy(alpha = tintAlpha))
+    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = sheen), Color.White.copy(alpha = 0.015f), Color.Transparent)))
+    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = topBorder), Color.White.copy(alpha = bottomBorder))), shape)
 
 val BodyFont = FontFamily(
     Font(R.font.manrope_regular),
@@ -417,14 +432,7 @@ fun SectionCard(
     index: Int = 0,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth().staggerIn(index),
-        shape = RoundedCornerShape(22.dp),
-        color = InkRaised,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.065f)),
-        shadowElevation = 0.dp,
-        tonalElevation = 0.dp
-    ) {
+    Box(modifier = modifier.fillMaxWidth().staggerIn(index).glass(RoundedCornerShape(22.dp), tintAlpha = 0.72f)) {
         Column(
             Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp),

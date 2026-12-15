@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -28,6 +29,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -72,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -90,6 +93,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -109,11 +113,11 @@ class MainActivity : ComponentActivity() {
                     secondary = Turmeric, onSecondary = Color(0xFF221704),
                     background = Ink, onBackground = Cream,
                     surface = InkRaised, onSurface = Cream,
-                    surfaceVariant = Color(0xFF172219), onSurfaceVariant = Muted,
-                    secondaryContainer = Color(0xFF6B4A12), onSecondaryContainer = Cream,
-                    primaryContainer = Color(0xFF1B5E3C), onPrimaryContainer = Cream,
-                    surfaceContainer = Color(0xFF101A15), surfaceContainerLow = Color(0xFF0C1410),
-                    surfaceContainerHigh = Color(0xFF15211A), surfaceContainerHighest = Color(0xFF1A2920),
+                    surfaceVariant = Color(0xFF15171C), onSurfaceVariant = Muted,
+                    secondaryContainer = Color(0xFF3A2C10), onSecondaryContainer = Cream,
+                    primaryContainer = Color(0xFF16241C), onPrimaryContainer = Cream,
+                    surfaceContainer = Color(0xFF0E0F12), surfaceContainerLow = Color(0xFF0A0B0D),
+                    surfaceContainerHigh = Color(0xFF14161A), surfaceContainerHighest = Color(0xFF1A1C21),
                     tertiary = Turmeric, error = Clay, onError = Ink
                 )
             ) { KcalApp(store) }
@@ -163,9 +167,9 @@ fun KcalApp(store: Store) {
             val subscribed = version
             Box(Modifier.fillMaxSize().statusBarsPadding()) {
                 when (target) {
-                    0 -> TodayScreen(store, refresh, { screen = 1 }, { addFood = it })
+                    0 -> TodayScreen(store, refresh, version, { screen = 1 }, { addFood = it })
                     1 -> FoodsScreen(store, refresh, { addFood = it }, { editFood = null; showCustom = true })
-                    2 -> ProgressScreen(store)
+                    2 -> ProgressScreen(store, version)
                     else -> YouScreen(store, updater, refresh)
                 }
             }
@@ -198,7 +202,7 @@ fun KcalApp(store: Store) {
                     Text(label, color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp, maxLines = 1)
                 }
             }
-            MiniTodayBar(store) { screen = 1 }
+            MiniTodayBar(store, version) { screen = 1 }
             GlassNavBar(screen) { screen = it }
         }
     }
@@ -231,30 +235,36 @@ fun AmbientBackground() {
         infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Reverse),
         label = "drift"
     )
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0A1510), Ink, Color(0xFF050907))))) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF090A0D), Ink, Color(0xFF000000))))) {
         Box(
-            Modifier.size(400.dp).align(Alignment.TopStart)
-                .offset { IntOffset((-170 + (d * 80).roundToInt()), (-190 + (d * 45).roundToInt())) }
+            Modifier.size(420.dp).align(Alignment.TopStart)
+                .offset { IntOffset((-180 + (d * 80).roundToInt()), (-200 + (d * 45).roundToInt())) }
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(LeafDeep.copy(alpha = 0.32f), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(Color(0xFF5B6CFF).copy(alpha = 0.17f), Color.Transparent)))
         )
         Box(
-            Modifier.size(310.dp).align(Alignment.TopEnd)
-                .offset { IntOffset((95 - (d * 55).roundToInt()), (-100 + (d * 60).roundToInt())) }
+            Modifier.size(320.dp).align(Alignment.TopEnd)
+                .offset { IntOffset((100 - (d * 55).roundToInt()), (-110 + (d * 60).roundToInt())) }
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Turmeric.copy(alpha = 0.15f), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(Turmeric.copy(alpha = 0.11f), Color.Transparent)))
         )
         Box(
-            Modifier.size(360.dp).align(Alignment.BottomStart)
-                .offset { IntOffset((-140 + (d * 70).roundToInt()), (70 - (d * 35).roundToInt())) }
+            Modifier.size(380.dp).align(Alignment.BottomStart)
+                .offset { IntOffset((-150 + (d * 70).roundToInt()), (70 - (d * 35).roundToInt())) }
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Clay.copy(alpha = 0.12f), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(Color(0xFFD9778A).copy(alpha = 0.10f), Color.Transparent)))
         )
         Box(
-            Modifier.size(300.dp).align(Alignment.BottomEnd)
-                .offset { IntOffset((90 - (d * 45).roundToInt()), (50 - (d * 55).roundToInt())) }
+            Modifier.size(310.dp).align(Alignment.BottomEnd)
+                .offset { IntOffset((95 - (d * 45).roundToInt()), (50 - (d * 55).roundToInt())) }
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Water.copy(alpha = 0.11f), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(Water.copy(alpha = 0.13f), Color.Transparent)))
+        )
+        Box(
+            Modifier.size(280.dp).align(Alignment.Center)
+                .offset { IntOffset(((d - 0.5f) * 40).roundToInt(), (-260 + (d * 60).roundToInt())) }
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.05f), Color.Transparent)))
         )
     }
 }
@@ -268,33 +278,65 @@ private fun GlassNavBar(current: Int, onSelect: (Int) -> Unit) {
         Triple(Icons.Filled.DateRange, "Progress", 2),
         Triple(Icons.Filled.Person, "You", 3)
     )
-    Surface(
-        shape = RoundedCornerShape(34.dp),
-        color = Color(0xFF0D1712).copy(alpha = 0.96f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-        shadowElevation = 18.dp,
-        tonalElevation = 0.dp
+    val shape = RoundedCornerShape(34.dp)
+    Box(
+        Modifier.fillMaxWidth().shadow(20.dp, shape, clip = false)
+            .glass(shape, tint = Color(0xFF07080B), tintAlpha = 0.82f, sheen = 0.09f, topBorder = 0.24f, bottomBorder = 0.06f)
     ) {
-        Row(Modifier.fillMaxWidth().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            items.forEach { (icon, label, idx) ->
-                val selected = current == idx
-                val bg by androidx.compose.animation.animateColorAsState(
-                    if (selected) Turmeric else Color.Transparent,
-                    spring(dampingRatio = 0.8f, stiffness = 320f), label = "navBg"
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(6.dp)) {
+            val slotWidth = maxWidth / items.size
+            // Fluid droplet indicator — glides with spring overshoot and stretches with its own velocity
+            val indicator = remember { Animatable(current.toFloat()) }
+            LaunchedEffect(current) {
+                indicator.animateTo(
+                    targetValue = current.toFloat(),
+                    animationSpec = spring(dampingRatio = 0.58f, stiffness = 150f, visibilityThreshold = 0.001f)
                 )
-                val fg by androidx.compose.animation.animateColorAsState(if (selected) Ink else Muted, label = "navFg")
-                val sc by animateFloatAsState(if (selected) 1f else 0.9f, spring(dampingRatio = 0.55f, stiffness = 420f), label = "navScale")
-                Column(
-                    Modifier.weight(1f).height(48.dp).clip(CircleShape)
-                        .pressable { if (!selected) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(idx) } }
-                        .background(bg)
-                        .graphicsLayer { scaleX = sc; scaleY = sc },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(21.dp))
-                    Spacer(Modifier.height(2.dp))
-                    Text(label, color = fg, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            Box(
+                Modifier
+                    .offset { IntOffset((slotWidth.toPx() * indicator.value).roundToInt(), 0) }
+                    .width(slotWidth)
+                    .height(48.dp)
+                    .graphicsLayer {
+                        val v = abs(indicator.velocity)
+                        val stretch = (v * 0.042f).coerceIn(0f, 0.36f)
+                        scaleX = 1f + stretch
+                        scaleY = 1f - stretch * 0.26f
+                    }
+                    .shadow(14.dp, CircleShape, clip = false, ambientColor = Water, spotColor = Water)
+                    .clip(CircleShape)
+                    .background(Brush.verticalGradient(listOf(Color(0xFFF8FBFD), Color(0xFFD6E2ED), Color(0xFFB9CBDB))))
+                    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.18f))), CircleShape)
+            ) {
+                Box(
+                    Modifier.align(Alignment.TopCenter).padding(top = 4.dp).fillMaxWidth(0.56f).height(9.dp)
+                        .clip(CircleShape)
+                        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.85f), Color.Transparent)))
+                )
+            }
+            Row(Modifier.fillMaxWidth()) {
+                items.forEach { (icon, label, idx) ->
+                    val selected = current == idx
+                    val fg by androidx.compose.animation.animateColorAsState(
+                        if (selected) Color(0xFF0A1218) else Muted,
+                        spring(dampingRatio = 0.8f, stiffness = 320f), label = "navFg"
+                    )
+                    val sc by animateFloatAsState(
+                        if (selected) 1.02f else 0.92f,
+                        spring(dampingRatio = 0.5f, stiffness = 420f), label = "navScale"
+                    )
+                    Column(
+                        Modifier.weight(1f).height(48.dp).clip(CircleShape)
+                            .pressable { if (!selected) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(idx) } }
+                            .graphicsLayer { scaleX = sc; scaleY = sc },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(21.dp))
+                        Spacer(Modifier.height(2.dp))
+                        Text(label, color = fg, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
                 }
             }
         }
@@ -302,17 +344,16 @@ private fun GlassNavBar(current: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-private fun MiniTodayBar(store: Store, onLogFood: () -> Unit) {
-    val logs = store.logsOn(todayKey())
+private fun MiniTodayBar(store: Store, version: Int, onLogFood: () -> Unit) {
+    // version is bumped by refresh() after every store mutation — reading it here keeps this bar in sync
+    val logs = remember(version) { store.logsOn(todayKey()) }
     val eaten = totalsOf(logs).kcal.roundToInt()
     val remaining = max(0, store.goal - eaten)
     val frac = if (store.goal > 0) (eaten.toFloat() / store.goal) else 0f
-    Surface(
-        shape = RoundedCornerShape(99.dp),
-        color = Color(0xFF111C16).copy(alpha = 0.96f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-        shadowElevation = 12.dp,
-        tonalElevation = 0.dp
+    val shape = RoundedCornerShape(99.dp)
+    Box(
+        Modifier.fillMaxWidth().shadow(14.dp, shape, clip = false)
+            .glass(shape, tint = Color(0xFF0A0B0E), tintAlpha = 0.82f, sheen = 0.07f, topBorder = 0.20f, bottomBorder = 0.05f)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -326,7 +367,7 @@ private fun MiniTodayBar(store: Store, onLogFood: () -> Unit) {
                 Text("${fmtI(remaining)} kcal left", fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, color = Cream, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${fmtI(eaten)} eaten · ${fmtI(store.goal)} goal", fontSize = 11.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            PrimaryPill("Log", Icons.Filled.Add, onClick = onLogFood, bg = Leaf, fg = Color(0xFF06170D), height = 36, fontSize = 13)
+            PrimaryPill("Log", Icons.Filled.Add, onClick = onLogFood, bg = Cream, fg = Ink, height = 36, fontSize = 13)
         }
     }
 }
@@ -350,8 +391,9 @@ private fun HeroStat(label: String, value: String) {
 private fun MacroTile(label: String, value: Double, target: Int, unit: String, color: Color) {
     Column(
         Modifier.width(146.dp).height(132.dp).clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(color.copy(alpha = 0.40f), color.copy(alpha = 0.13f), InkRaised)))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(color.copy(alpha = 0.30f), color.copy(alpha = 0.10f), Color(0xFF0B0C10))))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent)))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.04f))), RoundedCornerShape(22.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -371,10 +413,10 @@ private fun MacroTile(label: String, value: Double, target: Int, unit: String, c
 }
 
 @Composable
-private fun TodayScreen(store: Store, refresh: () -> Unit, onLogFood: () -> Unit, onOpenFood: (Food) -> Unit) {
+private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFood: () -> Unit, onOpenFood: (Food) -> Unit) {
     val ctx = LocalContext.current
     val today = todayKey()
-    val logs = store.logsOn(today)
+    val logs = remember(version, today) { store.logsOn(today) }
     val t = totalsOf(logs)
     val eaten = t.kcal.roundToInt()
     val remaining = max(0, store.goal - eaten)
@@ -414,8 +456,9 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, onLogFood: () -> Unit
             }
             Box(
                 Modifier.size(46.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Leaf, LeafDeep)))
-                    .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                    .background(Brush.linearGradient(listOf(Color(0xFF2B2F37), Color(0xFF111318))))
+                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.Transparent)))
+                    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.08f))), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(store.name.firstOrNull()?.uppercase() ?: "K", fontWeight = FontWeight.ExtraBold, color = Cream, fontSize = 18.sp)
@@ -423,14 +466,18 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, onLogFood: () -> Unit
         }
 
         // ── Hero energy card ────────────────────────────────────
+        val heroShape = RoundedCornerShape(28.dp)
         Box(
-            Modifier.fillMaxWidth().staggerIn(0).clip(RoundedCornerShape(28.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF1F6A46), Color(0xFF123C29), Color(0xFF0C2318))))
-                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(28.dp))
+            Modifier.fillMaxWidth().staggerIn(0).shadow(26.dp, heroShape, clip = false)
+                .glass(heroShape, tint = Color(0xFF0B0C0F), tintAlpha = 0.82f, sheen = 0.11f, topBorder = 0.25f, bottomBorder = 0.05f)
         ) {
             Box(
-                Modifier.align(Alignment.TopEnd).size(190.dp).offset(x = 70.dp, y = (-80).dp).clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Turmeric.copy(alpha = 0.34f), Color.Transparent)))
+                Modifier.align(Alignment.TopEnd).size(200.dp).offset(x = 70.dp, y = (-84).dp).clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Turmeric.copy(alpha = 0.27f), Color.Transparent)))
+            )
+            Box(
+                Modifier.align(Alignment.BottomStart).size(170.dp).offset(x = (-70).dp, y = 84.dp).clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Water.copy(alpha = 0.16f), Color.Transparent)))
             )
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -534,8 +581,8 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, onLogFood: () -> Unit
         // ── Motivation card ─────────────────────────────────────
         Box(
             Modifier.fillMaxWidth().staggerIn(3).clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF7C4024), Color(0xFF4B2C2B), Color(0xFF142D20))))
-                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF2B1C15), Color(0xFF17131A), Color(0xFF0A0B0E))))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f))), RoundedCornerShape(24.dp))
                 .padding(18.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -554,8 +601,8 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, onLogFood: () -> Unit
         // ── Week streak card ────────────────────────────────────
         Box(
             Modifier.fillMaxWidth().staggerIn(4).clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF3B2B15), Color(0xFF22281A), Color(0xFF101914))))
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF1D1911), Color(0xFF111214), Color(0xFF090A0C))))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.04f))), RoundedCornerShape(24.dp))
                 .padding(18.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -605,7 +652,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, onLogFood: () -> Unit
                         Text("Your first meal will appear here, with macros per meal.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                PrimaryPill("Add your first food", Icons.Filled.Add, onClick = onLogFood, modifier = Modifier.fillMaxWidth(), bg = Leaf, fg = Color(0xFF06170D))
+                PrimaryPill("Add your first food", Icons.Filled.Add, onClick = onLogFood, modifier = Modifier.fillMaxWidth(), bg = Cream, fg = Ink)
             }
         }
         MEALS.forEach { meal ->
@@ -704,7 +751,7 @@ private fun FastCard(store: Store, refresh: () -> Unit) {
             PrimaryPill("Start fast", onClick = {
                 store.fastStartMs = System.currentTimeMillis(); store.save(); refresh()
                 toast(ctx, "Fast started — ${store.fastGoalH}h goal")
-            }, modifier = Modifier.fillMaxWidth(), bg = Leaf, fg = Color(0xFF06170D))
+            }, modifier = Modifier.fillMaxWidth(), bg = Cream, fg = Ink)
         }
     }
 }

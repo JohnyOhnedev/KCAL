@@ -41,8 +41,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 @Composable
-fun ProgressScreen(store: Store) {
-    val totals7 = (6 downTo 0).map { off -> totalsOf(store.logsOn(dateKey(-off))).kcal.roundToInt() }
+fun ProgressScreen(store: Store, version: Int = 0) {
+    val totals7 = remember(version) { (6 downTo 0).map { off -> totalsOf(store.logsOn(dateKey(-off))).kcal.roundToInt() } }
     val maxV = max(store.goal * 1.15f, totals7.maxOrNull()?.toFloat() ?: 1f)
     val avg = if (totals7.isNotEmpty()) totals7.average() else 0.0
     val loggedDays = totals7.count { it > 0 }

@@ -25,6 +25,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -106,6 +107,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -122,11 +126,37 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private const val APP_VERSION = "1.2.1"
+private const val APP_VERSION = "1.2.2"
 private val Cream = Color(0xFFF2EFE3)
 private val Turmeric = Color(0xFFF0B64F)
 private val Leaf = Color(0xFF3E9B68)
 private val Clay = Color(0xFFE8A87C)
+
+// Bundled fonts so the app looks identical on every phone (device fonts ignored)
+private val BodyFont = FontFamily(
+    Font(R.font.manrope_regular),
+    Font(R.font.manrope_medium, FontWeight.Medium),
+    Font(R.font.manrope_semibold, FontWeight.SemiBold),
+    Font(R.font.manrope_bold, FontWeight.Bold),
+    Font(R.font.manrope_extrabold, FontWeight.ExtraBold)
+)
+private val DisplayFont = FontFamily(
+    Font(R.font.fraunces_semibold, FontWeight.SemiBold),
+    Font(R.font.fraunces_bold, FontWeight.Bold)
+)
+private val SageText = Color(0xFFA9C0B0)
+private val KcalTypography = androidx.compose.material3.Typography(
+    headlineLarge = TextStyle(fontFamily = DisplayFont, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = Cream),
+    headlineMedium = TextStyle(fontFamily = DisplayFont, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = Cream),
+    titleLarge = TextStyle(fontFamily = DisplayFont, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Cream),
+    titleMedium = TextStyle(fontFamily = BodyFont, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Cream),
+    bodyLarge = TextStyle(fontFamily = BodyFont, fontSize = 16.sp, color = Cream),
+    bodyMedium = TextStyle(fontFamily = BodyFont, fontSize = 14.sp, color = Cream),
+    bodySmall = TextStyle(fontFamily = BodyFont, fontSize = 12.sp, color = SageText),
+    labelLarge = TextStyle(fontFamily = BodyFont, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Cream),
+    labelMedium = TextStyle(fontFamily = BodyFont, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Cream),
+    labelSmall = TextStyle(fontFamily = BodyFont, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = SageText)
+)
 
 private val ToneColors = listOf(
     Color(0xFF2A7A52) to Cream, Color(0xFFB97E1B) to Color(0xFFFFF3D6),
@@ -142,12 +172,17 @@ class MainActivity : ComponentActivity() {
         val store = Store(this)
         setContent {
             MaterialTheme(
+                typography = KcalTypography,
                 colorScheme = darkColorScheme(
                     primary = Color(0xFF46B978), onPrimary = Color.White,
                     secondary = Turmeric, onSecondary = Color(0xFF2A1D05),
                     background = Color(0xFF0B1F14), onBackground = Cream,
                     surface = Color(0xFF142A1E), onSurface = Cream,
                     surfaceVariant = Color(0xFF1B3628), onSurfaceVariant = Color(0xFFA9C0B0),
+                    secondaryContainer = Color(0xFF8A5A12), onSecondaryContainer = Cream,
+                    primaryContainer = Color(0xFF1E6B48), onPrimaryContainer = Cream,
+                    surfaceContainer = Color(0xFF16301F), surfaceContainerLow = Color(0xFF12271A),
+                    surfaceContainerHigh = Color(0xFF1B3628), surfaceContainerHighest = Color(0xFF21402F),
                     tertiary = Turmeric, error = Color(0xFFF0957F)
                 )
             ) { KcalApp(store) }
@@ -245,8 +280,8 @@ private fun SectionCard(modifier: Modifier = Modifier, content: @Composable () -
     Card(
         modifier.fillMaxWidth().graphicsLayer { alpha = cardAlpha; translationY = cardTy },
         shape = RoundedCornerShape(26.dp),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
-        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.085f)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.14f), contentColor = Cream),
         elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
     ) {
         Box {
@@ -315,25 +350,25 @@ private fun KcalApp(store: Store) {
                 Modifier.size(270.dp)
                     .offset { IntOffset(drift.roundToInt(), (drift * 0.6f).roundToInt()) }
                     .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(0xFF2A7A52).copy(alpha = 0.34f), Color.Transparent)))
+                    .background(Brush.radialGradient(listOf(Color(0xFF2A7A52).copy(alpha = 0.22f), Color.Transparent)))
             )
             Box(
                 Modifier.align(Alignment.BottomEnd).size(230.dp)
                     .offset { IntOffset(-drift.roundToInt(), (-drift * 0.5f).roundToInt()) }
                     .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(0xFFD98E1B).copy(alpha = 0.20f), Color.Transparent)))
+                    .background(Brush.radialGradient(listOf(Color(0xFFD98E1B).copy(alpha = 0.13f), Color.Transparent)))
             )
             Box(
                 Modifier.align(Alignment.BottomStart).size(240.dp)
                     .offset { IntOffset((drift * 0.7f).roundToInt(), (-drift * 0.4f).roundToInt()) }
                     .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(0xFFC96F4A).copy(alpha = 0.26f), Color.Transparent)))
+                    .background(Brush.radialGradient(listOf(Color(0xFFC96F4A).copy(alpha = 0.16f), Color.Transparent)))
             )
             Box(
                 Modifier.align(Alignment.CenterEnd).size(200.dp)
                     .offset { IntOffset((-drift * 0.5f).roundToInt(), (drift * 0.8f).roundToInt()) }
                     .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(0xFF2E82A0).copy(alpha = 0.24f), Color.Transparent)))
+                    .background(Brush.radialGradient(listOf(Color(0xFF2E82A0).copy(alpha = 0.14f), Color.Transparent)))
             )
             AnimatedContent(
                 targetState = screen,
@@ -428,7 +463,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, onLogFood: () -> Unit
             }
         }
 
-        Card(shape = RoundedCornerShape(28.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), elevation = CardDefaults.cardElevation(defaultElevation = 12.dp), colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.10f))) {
+        Card(shape = RoundedCornerShape(28.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), elevation = CardDefaults.cardElevation(defaultElevation = 12.dp), colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.15f), contentColor = Cream)) {
             Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.size(106.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
@@ -451,7 +486,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, onLogFood: () -> Unit
             }
         }
 
-        Card(shape = RoundedCornerShape(26.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp), colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.09f))) {
+        Card(shape = RoundedCornerShape(26.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp), colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.14f), contentColor = Cream)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("✦  FOR TOMORROW", color = Turmeric, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(motivTitle, style = MaterialTheme.typography.titleLarge)
@@ -1230,16 +1265,29 @@ private fun AchievementsCard(store: Store) {
 
 @Composable
 private fun StepperRow(label: String, sub: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Column {
-            Text(label, fontWeight = FontWeight.SemiBold)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onMinus, modifier = Modifier.size(40.dp), contentPadding = PaddingValues(0.dp)) { Text("−", fontSize = 18.sp) }
-            Text(value, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            OutlinedButton(onClick = onPlus, modifier = Modifier.size(40.dp), contentPadding = PaddingValues(0.dp)) { Text("+", fontSize = 18.sp) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StepperButton("−", onMinus)
+            Text(value, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.width(56.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            StepperButton("+", onPlus)
         }
+    }
+}
+
+@Composable
+private fun StepperButton(symbol: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(42.dp).clip(CircleShape)
+            .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+            .background(Color.White.copy(alpha = 0.08f))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(symbol, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Cream)
     }
 }
 
@@ -1375,9 +1423,9 @@ private fun YouScreen(store: Store, refresh: () -> Unit) {
         }
 
         SectionCard {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Your body, your calories", fontWeight = FontWeight.Bold)
-                Text("Mifflin-St Jeor", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column {
+                Text("Your body, your calories", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text("Mifflin-St Jeor · BMR & TDEE calculator", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Sex", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)

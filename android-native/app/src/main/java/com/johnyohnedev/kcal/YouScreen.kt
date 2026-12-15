@@ -355,7 +355,7 @@ fun YouScreen(store: Store, updater: UpdateController, refresh: () -> Unit) {
                         store.save()
                         ActivePalette = palette
                         refresh()
-                        toast(ctx, "${palette.name} theme")
+                        showThemeNotice(palette.name)
                     }
                 }
             }

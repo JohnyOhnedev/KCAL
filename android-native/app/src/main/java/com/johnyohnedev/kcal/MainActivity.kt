@@ -236,6 +236,32 @@ fun KcalApp(store: Store) {
         Box(
             Modifier.matchParentSize().graphicsLayer { alpha = wash.value }.background(Ink)
         )
+        // Fast in-app theme notice: replaced at once on every tap, so old theme names never linger.
+        val notice = ThemeNotice
+        var noticeName by remember { mutableStateOf("") }
+        LaunchedEffect(notice) {
+            if (notice != null) {
+                noticeName = notice.name
+                delay(900)
+                if (ThemeNotice == notice) ThemeNotice = null
+            }
+        }
+        AnimatedVisibility(
+            visible = notice != null,
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 108.dp),
+            enter = fadeIn(tween(90)),
+            exit = fadeOut(tween(180))
+        ) {
+            Row(
+                Modifier.clip(CircleShape).background(InkRaised).border(1.dp, Hairline, CircleShape)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Box(Modifier.size(12.dp).clip(CircleShape).background(Brush.linearGradient(listOf(ActivePalette.ink, Turmeric, Leaf))))
+                Text("$noticeName theme", color = Cream, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+        }
     }
 
     addFood?.let { food ->

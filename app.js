@@ -7,7 +7,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const fmt = n => Math.round(n).toLocaleString("en-IN");
 const KEY = "kcal-v1";
-const APP_VERSION = "1.1.2";
+const APP_VERSION = "1.1.3";
 const iso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const todayISO = () => iso(new Date());
 const addDays = (base,n) => { const d=new Date(base); d.setDate(d.getDate()+n); return d; };

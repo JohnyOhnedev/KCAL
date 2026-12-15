@@ -84,7 +84,7 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "1.5.2"
+const val APP_VERSION = "1.5.3"
 
 /** One complete KCAL colour set. Five ship in the app: four dark moods and one light. */
 data class KcalPalette(
@@ -211,7 +211,17 @@ val FoodEmoji = mapOf(
 val CATS = listOf("All", "Favourites", "Breakfast", "Lunch", "Biriyani", "Arabic", "Snacks", "Drinks", "Dinner", "Indian", "Italian", "Japanese", "Chinese", "Mexican", "American", "Middle Eastern", "Thai", "Korean", "Mediterranean", "European", "African", "Soups", "Seafood", "Healthy", "Fruits", "Desserts", "Bakery", "Salads", "Grill", "Mine")
 val MEALS = listOf("Breakfast", "Lunch", "Evening", "Dinner")
 
-fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+private var currentToast: Toast? = null
+fun toast(ctx: Context, msg: String) {
+    currentToast?.cancel()
+    currentToast = Toast.makeText(ctx.applicationContext, msg, Toast.LENGTH_SHORT)
+    currentToast?.show()
+}
+
+/** In-app theme notice: replaced at once on every tap, so old theme names never queue up. */
+data class ThemeNoticeState(val name: String, val seq: Long)
+var ThemeNotice by mutableStateOf<ThemeNoticeState?>(null)
+fun showThemeNotice(name: String) { ThemeNotice = ThemeNoticeState(name, System.nanoTime()) }
 fun fmt(n: Double): String = "%,d".format(Locale("en", "IN"), n.roundToInt())
 fun fmtI(n: Int): String = fmt(n.toDouble())
 fun mb(bytes: Long): String = "%.1f".format(bytes / 1048576.0)

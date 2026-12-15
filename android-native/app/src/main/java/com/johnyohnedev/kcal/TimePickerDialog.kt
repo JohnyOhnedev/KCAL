@@ -67,13 +67,21 @@ private fun TimeChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val bg by androidx.compose.animation.animateColorAsState(
+        if (selected) accent else FieldFill,
+        androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 350f), label = "timeChipBg"
+    )
+    val fg by androidx.compose.animation.animateColorAsState(
+        if (selected) (if (ActivePalette.isLight) Color.White else Color(0xFF06171E)) else Cream,
+        label = "timeChipFg"
+    )
     Box(
         modifier.height(42.dp).clip(RoundedCornerShape(13.dp)).pressable(onClick = onClick)
-            .background(if (selected) accent else FieldFill)
+            .background(bg)
             .then(if (!selected) Modifier.border(1.dp, Hairline, RoundedCornerShape(13.dp)) else Modifier),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (selected) (if (ActivePalette.isLight) Color.White else Color(0xFF06171E)) else Cream, fontSize = 15.sp,
+        Text(text, color = fg, fontSize = 15.sp,
             fontWeight = FontWeight.ExtraBold)
     }
 }

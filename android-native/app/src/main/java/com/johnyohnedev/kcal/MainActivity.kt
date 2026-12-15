@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -138,6 +139,17 @@ fun KcalApp(store: Store) {
     val scope = rememberCoroutineScope()
     val screenStates = rememberSaveableStateHolder()
 
+    // Soft wash over the screen when the theme changes, so the colour swap glides instead of snapping.
+    val wash = remember { Animatable(0f) }
+    var seenPalette by remember { mutableStateOf(ActivePalette) }
+    LaunchedEffect(ActivePalette) {
+        if (ActivePalette != seenPalette) {
+            seenPalette = ActivePalette
+            wash.snapTo(0.4f)
+            wash.animateTo(0f, tween(420, easing = FastOutSlowInEasing))
+        }
+    }
+
     // Keep status/navigation bar icons readable in every theme.
     LaunchedEffect(ActivePalette) {
         val activity = ctx as? android.app.Activity ?: return@LaunchedEffect
@@ -221,6 +233,9 @@ fun KcalApp(store: Store) {
             MiniTodayBar(store, version) { screen = 1 }
             GlassNavBar(screen) { screen = it }
         }
+        Box(
+            Modifier.matchParentSize().graphicsLayer { alpha = wash.value }.background(Ink)
+        )
     }
 
     addFood?.let { food ->
@@ -247,10 +262,13 @@ fun KcalApp(store: Store) {
 fun AmbientBackground() {
     // Static layered glow: same depth in every theme, zero per-frame relayout/draw cost.
     val light = ActivePalette.isLight
-    val top = if (light) Color(0xFFFDF8EE) else Color(0xFF090A0D)
-    val bottom = if (light) Color(0xFFF1E7D6) else Color(0xFF000000)
+    val top by animateColorAsState(if (light) Color(0xFFFDF8EE) else Color(0xFF090A0D), tween(450, easing = FastOutSlowInEasing), label = "ambientTop")
+    val mid by animateColorAsState(Ink, tween(450, easing = FastOutSlowInEasing), label = "ambientInk")
+    val bottom by animateColorAsState(if (light) Color(0xFFF1E7D6) else Color(0xFF000000), tween(450, easing = FastOutSlowInEasing), label = "ambientBottom")
+    val tur by animateColorAsState(Turmeric, tween(450, easing = FastOutSlowInEasing), label = "ambientTurmeric")
+    val wat by animateColorAsState(Water, tween(450, easing = FastOutSlowInEasing), label = "ambientWater")
     val glow = if (light) 0.5f else 1f
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, Ink, bottom)))) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, mid, bottom)))) {
         Box(
             Modifier.size(420.dp).align(Alignment.TopStart).offset(x = (-140).dp, y = (-178).dp)
                 .clip(CircleShape)
@@ -259,7 +277,7 @@ fun AmbientBackground() {
         Box(
             Modifier.size(320.dp).align(Alignment.TopEnd).offset(x = 72.dp, y = (-80).dp)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Turmeric.copy(alpha = 0.11f * glow), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(tur.copy(alpha = 0.11f * glow), Color.Transparent)))
         )
         Box(
             Modifier.size(380.dp).align(Alignment.BottomStart).offset(x = (-115).dp, y = 52.dp)
@@ -269,7 +287,7 @@ fun AmbientBackground() {
         Box(
             Modifier.size(310.dp).align(Alignment.BottomEnd).offset(x = 72.dp, y = 22.dp)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Water.copy(alpha = 0.13f * glow), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(wat.copy(alpha = 0.13f * glow), Color.Transparent)))
         )
         Box(
             Modifier.size(280.dp).align(Alignment.Center).offset(y = (-230).dp)

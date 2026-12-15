@@ -4,6 +4,11 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -185,32 +190,8 @@ fun YouScreen(store: Store, updater: UpdateController, refresh: () -> Unit) {
                 accent = Leaf)
         }
 
-        // ── Appearance ──────────────────────────────────────────
-        SectionCard(index = 1) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Appearance", style = MaterialTheme.typography.titleMedium, color = Cream)
-                    Text("Four dark moods and a warm daylight theme", style = MaterialTheme.typography.bodySmall, color = Muted)
-                }
-                Text(ActivePalette.name, color = Turmeric, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KcalThemes.forEach { palette ->
-                    ThemeChip(palette, selected = ActivePalette.name == palette.name) {
-                        store.theme = palette.name
-                        store.save()
-                        ActivePalette = palette
-                        refresh()
-                        toast(ctx, "${palette.name} theme")
-                    }
-                }
-            }
-        }
-
-        UpdatesCard(store, updater)
-
         // ── Planner ─────────────────────────────────────────────
-        SectionCard(index = 2) {
+        SectionCard(index = 1) {
             Column {
                 Text("Your body, your calories", style = MaterialTheme.typography.titleMedium, color = Cream)
                 Text("Mifflin-St Jeor · BMR & TDEE calculator", style = MaterialTheme.typography.bodySmall, color = Muted)
@@ -320,7 +301,7 @@ fun YouScreen(store: Store, updater: UpdateController, refresh: () -> Unit) {
         }
 
         // ── About ───────────────────────────────────────────────
-        SectionCard(index = 3) {
+        SectionCard(index = 2) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Why KCAL exists", style = MaterialTheme.typography.titleMedium, color = Cream)
                 Text("Most calorie apps don't know what kozhukatta is, and charge you to find out. KCAL was built the other way: food first, honest values, and free — forever. No accounts, no paywalls.",
@@ -350,6 +331,30 @@ fun YouScreen(store: Store, updater: UpdateController, refresh: () -> Unit) {
                 toast(ctx, "Today cleared — fresh start")
             }, modifier = Modifier.weight(1f), fontSize = 13, tint = Clay)
         }
+        // ── Appearance ──────────────────────────────────────────
+        SectionCard(index = 3) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Appearance", style = MaterialTheme.typography.titleMedium, color = Cream)
+                    Text("Four dark moods and a warm daylight theme", style = MaterialTheme.typography.bodySmall, color = Muted)
+                }
+                Text(ActivePalette.name, color = Turmeric, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KcalThemes.forEach { palette ->
+                    ThemeChip(palette, selected = ActivePalette.name == palette.name) {
+                        store.theme = palette.name
+                        store.save()
+                        ActivePalette = palette
+                        refresh()
+                        toast(ctx, "${palette.name} theme")
+                    }
+                }
+            }
+        }
+
+        UpdatesCard(store, updater)
+
         Text("സ്വന്തം വീടിന്റെ ഭക്ഷണം · Food from your own home",
             Modifier.fillMaxWidth().padding(top = 2.dp), style = MaterialTheme.typography.bodySmall,
             color = Dim, textAlign = TextAlign.Center)
@@ -374,11 +379,17 @@ private fun UpdatesCard(store: Store, updater: UpdateController) {
         UpdateStatus.ERROR -> "KCAL v$APP_VERSION · update check failed"
     }
 
-    SectionCard(index = 1) {
+    SectionCard(index = 4) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("App updates", style = MaterialTheme.typography.titleMedium, color = Cream)
-                Text(statusText, style = MaterialTheme.typography.bodySmall, color = Muted)
+                androidx.compose.animation.Crossfade(
+                    targetState = statusText,
+                    animationSpec = tween(220),
+                    label = "updateStatus"
+                ) { line ->
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = Muted)
+                }
             }
             Box(
                 Modifier.size(44.dp).clip(CircleShape).background(Turmeric.copy(alpha = 0.14f))
@@ -388,28 +399,38 @@ private fun UpdatesCard(store: Store, updater: UpdateController) {
                 Icon(Icons.Filled.Refresh, contentDescription = null, tint = Turmeric, modifier = Modifier.size(20.dp))
             }
         }
-        when (updater.status) {
-            UpdateStatus.DOWNLOADING -> {
-                KcalProgressBar(updater.progress, Turmeric)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${(updater.progress * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall, color = Turmeric, fontWeight = FontWeight.Bold)
-                    Text("${mb(updater.downloadedBytes)} / ${mb(if (updater.totalBytes > 0) updater.totalBytes else updater.info?.sizeBytes ?: 0L)} MB",
+        androidx.compose.animation.AnimatedContent(
+            targetState = updater.status,
+            transitionSpec = {
+                androidx.compose.animation.fadeIn(tween(220)) togetherWith androidx.compose.animation.fadeOut(tween(140))
+            },
+            label = "updateBody"
+        ) { st ->
+            Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                when (st) {
+                    UpdateStatus.DOWNLOADING -> {
+                        KcalProgressBar(updater.progress, Turmeric)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${(updater.progress * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall, color = Turmeric, fontWeight = FontWeight.Bold)
+                            Text("${mb(updater.downloadedBytes)} / ${mb(if (updater.totalBytes > 0) updater.totalBytes else updater.info?.sizeBytes ?: 0L)} MB",
+                                style = MaterialTheme.typography.bodySmall, color = Muted)
+                        }
+                    }
+                    UpdateStatus.AVAILABLE -> updater.info?.let { info ->
+                        Text(if (info.notes.isNotBlank()) info.notes.take(240) else "A newer version is ready to download and install.",
+                            style = MaterialTheme.typography.bodySmall, color = Muted, lineHeight = 17.sp)
+                    }
+                    UpdateStatus.ERROR -> Text(updater.errorMessage, style = MaterialTheme.typography.bodySmall, color = Clay)
+                    UpdateStatus.NEED_PERMISSION -> Text("Android asked you to allow installs from KCAL. Come back to this screen and tap Install again.",
+                        style = MaterialTheme.typography.bodySmall, color = Clay)
+                    UpdateStatus.READY -> Text("Verified download from GitHub. Tap Install — Android will ask you to confirm the update.",
+                        style = MaterialTheme.typography.bodySmall, color = Muted)
+                    UpdateStatus.UP_TO_DATE -> Text("You're on the latest version. New builds show up here automatically — no browser, no manual APK.",
+                        style = MaterialTheme.typography.bodySmall, color = Muted)
+                    else -> Text("KCAL checks its release channel automatically and installs updates right here — no browser, no manual APK download.",
                         style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
             }
-            UpdateStatus.AVAILABLE -> updater.info?.let { info ->
-                Text(if (info.notes.isNotBlank()) info.notes.take(240) else "A newer version is ready to download and install.",
-                    style = MaterialTheme.typography.bodySmall, color = Muted, lineHeight = 17.sp)
-            }
-            UpdateStatus.ERROR -> Text(updater.errorMessage, style = MaterialTheme.typography.bodySmall, color = Clay)
-            UpdateStatus.NEED_PERMISSION -> Text("Android asked you to allow installs from KCAL. Come back to this screen and tap Install again.",
-                style = MaterialTheme.typography.bodySmall, color = Clay)
-            UpdateStatus.READY -> Text("Verified download from GitHub. Tap Install — Android will ask you to confirm the update.",
-                style = MaterialTheme.typography.bodySmall, color = Muted)
-            UpdateStatus.UP_TO_DATE -> Text("You're on the latest version. New builds show up here automatically — no browser, no manual APK.",
-                style = MaterialTheme.typography.bodySmall, color = Muted)
-            else -> Text("KCAL checks its release channel automatically and installs updates right here — no browser, no manual APK download.",
-                style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             when (updater.status) {

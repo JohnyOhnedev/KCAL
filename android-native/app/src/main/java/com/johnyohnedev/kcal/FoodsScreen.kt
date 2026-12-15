@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -137,8 +136,11 @@ fun FoodsScreen(store: Store, refresh: () -> Unit, onOpenFood: (Food) -> Unit, o
                 leading = Icons.Filled.Search,
                 trailing = if (query.isNotEmpty()) {
                     {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Clear search", tint = Muted, modifier = Modifier.size(18.dp))
+                        Box(
+                            Modifier.size(32.dp).clip(CircleShape).pressable { query = "" }.background(FieldFill),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Close, contentDescription = "Clear search", tint = Muted, modifier = Modifier.size(16.dp))
                         }
                     }
                 } else null,

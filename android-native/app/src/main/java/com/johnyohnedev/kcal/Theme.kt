@@ -3,6 +3,7 @@ package com.johnyohnedev.kcal
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -19,6 +20,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -33,20 +35,19 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +64,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -277,10 +279,22 @@ fun Modifier.staggerIn(index: Int = 0, key: Any? = Unit): Modifier {
 /** Theme swatch chip: a tiny ink → accent → leaf gradient plus the theme name. */
 @Composable
 fun ThemeChip(palette: KcalPalette, selected: Boolean, onClick: () -> Unit) {
+    val bg by animateColorAsState(
+        if (selected) palette.turmeric.copy(alpha = 0.16f) else FieldFill,
+        tween(220, easing = FastOutSlowInEasing), label = "themeChipBg"
+    )
+    val edge by animateColorAsState(
+        if (selected) palette.turmeric.copy(alpha = 0.55f) else Hairline,
+        tween(220, easing = FastOutSlowInEasing), label = "themeChipEdge"
+    )
+    val fg by animateColorAsState(
+        if (selected) palette.turmeric else Cream,
+        tween(220, easing = FastOutSlowInEasing), label = "themeChipFg"
+    )
     Row(
         Modifier.height(38.dp).clip(CircleShape).pressable(onClick = onClick)
-            .background(if (selected) palette.turmeric.copy(alpha = 0.16f) else FieldFill)
-            .border(1.dp, if (selected) palette.turmeric.copy(alpha = 0.55f) else Hairline, CircleShape)
+            .background(bg)
+            .border(1.dp, edge, CircleShape)
             .padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -291,7 +305,7 @@ fun ThemeChip(palette: KcalPalette, selected: Boolean, onClick: () -> Unit) {
                 .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
         )
         Text(
-            palette.name, color = if (selected) palette.turmeric else Cream,
+            palette.name, color = fg,
             fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
         )
     }
@@ -613,20 +627,10 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, actionLabel: Str
     }
 }
 
-@Composable
-fun kcalFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = Cream, unfocusedTextColor = Cream, disabledTextColor = Muted,
-    focusedContainerColor = FieldFill, unfocusedContainerColor = FieldFill,
-    disabledContainerColor = FieldFill, errorContainerColor = FieldFill,
-    cursorColor = Turmeric, errorCursorColor = Clay,
-    focusedBorderColor = Turmeric.copy(alpha = 0.75f), unfocusedBorderColor = Hairline,
-    disabledBorderColor = Hairline, errorBorderColor = Clay,
-    focusedLeadingIconColor = Turmeric, unfocusedLeadingIconColor = Muted,
-    focusedTrailingIconColor = Cream, unfocusedTrailingIconColor = Muted,
-    focusedLabelColor = Turmeric, unfocusedLabelColor = Muted, disabledLabelColor = Dim,
-    focusedPlaceholderColor = Dim, unfocusedPlaceholderColor = Dim
-)
-
+/**
+ * Animated input field: label sits above the box (no floating notch), the border,
+ * fill, label and icon tint glide on focus and the box lifts a little while typing.
+ */
 @Composable
 fun KcalField(
     value: String,
@@ -641,20 +645,75 @@ fun KcalField(
     shape: Shape = RoundedCornerShape(16.dp),
     fontSize: Int = 14
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier,
-        singleLine = singleLine,
-        textStyle = TextStyle(fontFamily = BodyFont, fontSize = fontSize.sp, fontWeight = FontWeight.Medium, color = Cream),
-        label = label?.let { { Text(it, fontSize = 13.sp) } },
-        placeholder = placeholder?.let { { Text(it, color = Dim, fontSize = 14.sp) } },
-        leadingIcon = leading?.let { { Icon(it, contentDescription = null, tint = Muted, modifier = Modifier.size(20.dp)) } },
-        trailingIcon = trailing,
-        shape = shape,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        colors = kcalFieldColors()
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val borderColor by animateColorAsState(
+        if (focused) Turmeric.copy(alpha = 0.85f) else Hairline,
+        tween(180, easing = FastOutSlowInEasing), label = "fieldBorder"
     )
+    val fillColor by animateColorAsState(
+        if (focused) Turmeric.copy(alpha = if (ActivePalette.isLight) 0.10f else 0.07f) else FieldFill,
+        tween(180, easing = FastOutSlowInEasing), label = "fieldFill"
+    )
+    val labelColor by animateColorAsState(
+        if (focused) Turmeric else Muted,
+        tween(180, easing = FastOutSlowInEasing), label = "fieldLabel"
+    )
+    val iconTint by animateColorAsState(
+        if (focused) Turmeric else Muted,
+        tween(180, easing = FastOutSlowInEasing), label = "fieldIcon"
+    )
+    val scale by animateFloatAsState(
+        if (focused) 1.015f else 1f,
+        spring(dampingRatio = 0.62f, stiffness = 520f), label = "fieldScale"
+    )
+    Column(modifier) {
+        if (label != null) {
+            Text(
+                label, color = labelColor, fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = 0.2.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 4.dp, bottom = 5.dp)
+            )
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth()
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+                .clip(shape)
+                .background(fillColor)
+                .border(1.dp, borderColor, shape),
+            singleLine = singleLine,
+            textStyle = TextStyle(fontFamily = BodyFont, fontSize = fontSize.sp, fontWeight = FontWeight.Medium, color = Cream),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            cursorBrush = SolidColor(Turmeric),
+            interactionSource = source,
+            decorationBox = { inner ->
+                Row(
+                    Modifier.heightIn(min = 52.dp).padding(
+                        start = if (leading != null) 12.dp else 15.dp,
+                        end = 8.dp,
+                        top = 8.dp,
+                        bottom = 8.dp
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (leading != null) {
+                        Icon(leading, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                    }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty() && placeholder != null) {
+                            Text(placeholder, color = Dim, fontSize = fontSize.sp, fontFamily = BodyFont,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        inner()
+                    }
+                    if (trailing != null) trailing()
+                }
+            }
+        )
+    }
 }
 
 @Composable

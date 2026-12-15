@@ -23,6 +23,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -121,7 +122,7 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private const val APP_VERSION = "1.0.0"
+private const val APP_VERSION = "1.2.1"
 private val Cream = Color(0xFFF2EFE3)
 private val Turmeric = Color(0xFFF0B64F)
 private val Leaf = Color(0xFF3E9B68)
@@ -142,7 +143,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
-                    primary = Leaf, onPrimary = Color.White,
+                    primary = Color(0xFF46B978), onPrimary = Color.White,
                     secondary = Turmeric, onSecondary = Color(0xFF2A1D05),
                     background = Color(0xFF0B1F14), onBackground = Cream,
                     surface = Color(0xFF142A1E), onSurface = Cream,
@@ -243,10 +244,20 @@ private fun SectionCard(modifier: Modifier = Modifier, content: @Composable () -
     val cardTy by animateFloatAsState(if (appeared) 0f else 26f, spring(dampingRatio = 0.82f, stiffness = 260f), label = "cardY")
     Card(
         modifier.fillMaxWidth().graphicsLayer { alpha = cardAlpha; translationY = cardTy },
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        shape = RoundedCornerShape(26.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
+        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.085f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+        Box {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) { content() }
+            // glass specular highlight along the top edge
+            Box(
+                Modifier.fillMaxWidth().height(56.dp).background(
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.11f), Color.Transparent))
+                )
+            )
+        }
     }
 }
 
@@ -261,9 +272,9 @@ private fun KcalApp(store: Store) {
     val haptics = LocalHapticFeedback.current
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            NavigationBar(containerColor = Color(0xFF10271A).copy(alpha = 0.88f), tonalElevation = 0.dp) {
                 val items = listOf(
                     Triple(Icons.Filled.Home, "Today", 0),
                     Triple(Icons.Filled.Search, "Foods", 1),
@@ -311,6 +322,18 @@ private fun KcalApp(store: Store) {
                     .offset { IntOffset(-drift.roundToInt(), (-drift * 0.5f).roundToInt()) }
                     .clip(CircleShape)
                     .background(Brush.radialGradient(listOf(Color(0xFFD98E1B).copy(alpha = 0.20f), Color.Transparent)))
+            )
+            Box(
+                Modifier.align(Alignment.BottomStart).size(240.dp)
+                    .offset { IntOffset((drift * 0.7f).roundToInt(), (-drift * 0.4f).roundToInt()) }
+                    .clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Color(0xFFC96F4A).copy(alpha = 0.26f), Color.Transparent)))
+            )
+            Box(
+                Modifier.align(Alignment.CenterEnd).size(200.dp)
+                    .offset { IntOffset((-drift * 0.5f).roundToInt(), (drift * 0.8f).roundToInt()) }
+                    .clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Color(0xFF2E82A0).copy(alpha = 0.24f), Color.Transparent)))
             )
             AnimatedContent(
                 targetState = screen,
@@ -405,7 +428,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, onLogFood: () -> Unit
             }
         }
 
-        Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card(shape = RoundedCornerShape(28.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), elevation = CardDefaults.cardElevation(defaultElevation = 12.dp), colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.10f))) {
             Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.size(106.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
@@ -428,7 +451,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, onLogFood: () -> Unit
             }
         }
 
-        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card(shape = RoundedCornerShape(26.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp), colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.09f))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("✦  FOR TOMORROW", color = Turmeric, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(motivTitle, style = MaterialTheme.typography.titleLarge)
@@ -542,7 +565,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, onLogFood: () -> Unit
                     items.forEach { entry ->
                         val food = store.allFoods().find { it.id == entry.foodId }
                             ?: Food(entry.foodId, entry.name, serving = entry.serving)
-                        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                        Surface(shape = RoundedCornerShape(18.dp), color = Color.White.copy(alpha = 0.07f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)), modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 FoodTile(food, 44)
                                 Column(Modifier.weight(1f)) {
@@ -725,7 +748,7 @@ private fun FoodsScreen(store: Store, refresh: () -> Unit, onOpenFood: (Food) ->
             Spacer(Modifier.height(6.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(recent) { f ->
-                    Surface(shape = RoundedCornerShape(99.dp), color = MaterialTheme.colorScheme.surface,
+                    Surface(shape = RoundedCornerShape(99.dp), color = Color.White.copy(alpha = 0.07f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
                         modifier = Modifier.clickable { onOpenFood(f) }) {
                         Row(Modifier.padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -750,7 +773,7 @@ private fun FoodsScreen(store: Store, refresh: () -> Unit, onOpenFood: (Food) ->
                 LaunchedEffect(f.id) { delay((minOf(index, 8) * 40).toLong()); appeared = true }
                 val rowAlpha by animateFloatAsState(if (appeared) 1f else 0f, tween(360), label = "rowIn")
                 val rowTy by animateFloatAsState(if (appeared) 0f else 16f, spring(dampingRatio = 0.85f, stiffness = 320f), label = "rowY")
-                Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
+                Surface(shape = RoundedCornerShape(20.dp), color = Color.White.copy(alpha = 0.07f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
                     modifier = Modifier.fillMaxWidth()
                         .graphicsLayer { alpha = rowAlpha; translationY = rowTy }
                         .clickable { onOpenFood(f) }) {
@@ -798,6 +821,7 @@ private fun AddFoodDialog(
     fun pctOf(value: Int, goalG: Double): Int = if (goalG > 0) ((value * qty) / goalG * 100).roundToInt() else 0
 
     AlertDialog(
+        containerColor = Color(0xFF173325),
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -934,6 +958,7 @@ private fun CustomFoodDialog(store: Store, initial: Food?, onDismiss: () -> Unit
     }
 
     AlertDialog(
+        containerColor = Color(0xFF173325),
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "My own food" else "Edit my food") },
         text = {

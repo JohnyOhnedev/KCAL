@@ -4,10 +4,11 @@ A free, mobile-first calorie tracker built for Kerala food. No subscription, no 
 
 KCAL ships in two builds from one food database: a **native Android app** (Kotlin + Jetpack Compose, the current primary build) and the original **web/PWA app** — plus a legacy WebView APK kept for the web build's barcode lookup.
 
-> **Current version: v1.4.2** (versionCode 9, on `main`) · **Latest published release: [v1.4.1](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.4.1)** · **1,700 foods** · Android 7.0+ (minSdk 24)
+> **Current version: v1.5.0** (versionCode 10, on `main`) · **Latest published release: [v1.4.2](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.4.2)** · **1,700 foods** · Android 7.0+ (minSdk 24)
 
-## What's new in v1.4.x
+## What's new
 
+- **v1.5.0** — **Themes & polish**: five themes in one switch — Obsidian, Midnight, Forest, Ember and a warm light theme, Daylight — saved on the device and applied instantly (native app and web build). Minimal **hover and bloom** effects: tappable surfaces lift slightly and glow with a soft edge bloom on mouse/trackpad hover, with matching hover CSS in the web build. New tools: **Import backup** (merge a previous KCAL backup from a file), **Share today** (send today's summary and meals as text), and a **BMI + healthy weight range** readout in the planner. Version bumped to **1.5.0** (versionCode 10).
 - **v1.4.2** — **+42 foods (1,700 total)**, Kerala first: kothu porotta (chicken, beef, egg, veg), Malabar and wheat porotta, beef/mutton chaps, chicken perattu, kozhi mappas, duck mappas, Kottayam meen curry, netholi fry, koonthal roast, kallummakkaya curry, kakka irachi thoran, thala curry, and niche village dishes like koova puzhukku, pacha thenga chammanthi, chakkakuru thoran, kumbilappam-style treats, mutta surka, avalose unda and cherupayar kanji. UI: a one-tap **“Log again”** recent-foods strip on Today, subtle scroll parallax header, and 120Hz-friendly animations — progress bars and chart bars now scale in the draw phase (no per-frame relayout) on both the native app and the web build.
 - **v1.4.1** — **+1,090 foods (1,658 total)**: an expanded pantry across Indian breakfasts and regional thalis, biriyanis, Mexican/Latin street food, East & South-East Asian dishes, European classics, Mediterranean & Middle Eastern plates, plus healthy bowls, salads, drinks and desserts, with new **Bakery**, **Salads** and **Grill** categories. Fasting and sleep cards fixed and rebuilt on local Compose state: 12–24h fast-goal chips (12/14/16/18/20/24h) that respond instantly, live timer with time-left and "ends at" time, a native sleep time-picker dialog, 42 achievements, faster screen transitions and nav animation, boot-proofing, and the Biriyani category synced across builds.
 - **v1.4.0** — +126 foods (568 total) with new **Biriyani** and **Arabic** categories and more Kerala classics; fast tween screen transitions with no ghosted double-exposed screens; redesigned goal steppers (label on top, big value below, −/+ grouped on the right); static ambient glows and capped stagger animations for smoother scrolling.
@@ -48,7 +49,7 @@ Then open `http://<your-computer-ip>:8000` on your phone (same Wi-Fi) and use **
 
 ## Build from source
 
-**Native Android app** (current build, v1.4.2) — prerequisites: JDK 17 + Android SDK 34.
+**Native Android app** (current build, v1.5.0) — prerequisites: JDK 17 + Android SDK 34.
 
 ```powershell
 cd android-native

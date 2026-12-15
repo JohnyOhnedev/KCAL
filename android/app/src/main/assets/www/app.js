@@ -46,7 +46,8 @@ if(!state.glassMl) state.glassMl = 250;
 if(!("fast" in state)) state.fast = null;
 if(!state.fastLog) state.fastLog = [];
 if(!state.fastGoalH) state.fastGoalH = 16;
-if(state.theme!=="light") state.theme = "dark";
+const THEMES = ["dark","light","midnight","forest","ember"];
+if(!THEMES.includes(state.theme)) state.theme = "dark";
 const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} };
 /* Boot-proofing: if data.js ever fails to parse, fall back to empty tables
    instead of crashing before the first render (which left Fast/Sleep dead). */
@@ -69,14 +70,12 @@ function toast(msg){
 
 /* ── Theme ─────────────────────────────────────────────── */
 function applyTheme(t){
-  state.theme = (t==="light") ? "light":"dark";
+  state.theme = THEMES.includes(t) ? t : "dark";
   document.documentElement.dataset.theme = state.theme;
-  $("#themeDarkBtn").classList.toggle("sel", state.theme==="dark");
-  $("#themeLightBtn").classList.toggle("sel", state.theme==="light");
+  $$("[data-theme-btn]").forEach(b=>b.classList.toggle("sel", b.dataset.themeBtn===state.theme));
   save();
 }
-$("#themeDarkBtn").addEventListener("click",()=>applyTheme("dark"));
-$("#themeLightBtn").addEventListener("click",()=>applyTheme("light"));
+$$("[data-theme-btn]").forEach(b=>b.addEventListener("click",()=>{ applyTheme(b.dataset.themeBtn); buzz(8); }));
 
 /* ── Navigation + liquid tab indicator ───────────────────
    The active pill behaves like liquid: it stretches to cover the

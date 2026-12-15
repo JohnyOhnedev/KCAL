@@ -339,15 +339,15 @@ private fun AchievementsCard(store: Store) {
                         Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
                             .background(
                                 if (ok) Brush.linearGradient(listOf(Leaf.copy(alpha = 0.26f), LeafDeep.copy(alpha = 0.14f)))
-                                else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.035f), Color.White.copy(alpha = 0.02f)))
+                                else Brush.linearGradient(listOf(FieldFill, FieldFill))
                             )
-                            .border(1.dp, if (ok) Leaf.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(16.dp))
+                            .border(1.dp, if (ok) Leaf.copy(alpha = 0.30f) else Hairline, RoundedCornerShape(16.dp))
                             .padding(10.dp)
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                             Box(
                                 Modifier.size(34.dp).clip(CircleShape)
-                                    .background(if (ok) Leaf else Color.White.copy(alpha = 0.06f)),
+                                    .background(if (ok) Leaf else FieldFill),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(d[0] as String, color = if (ok) Color(0xFF06170D) else Dim, fontSize = 15.sp, fontWeight = FontWeight.Bold)

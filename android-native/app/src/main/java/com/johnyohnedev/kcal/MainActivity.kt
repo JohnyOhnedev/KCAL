@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         val store = Store(this)
+        ActivePalette = paletteFor(store.theme)
         setContent {
             MaterialTheme(
                 typography = KcalTypography,
@@ -136,6 +137,14 @@ fun KcalApp(store: Store) {
     val updater = remember { UpdateController(ctx) }
     val scope = rememberCoroutineScope()
     val screenStates = rememberSaveableStateHolder()
+
+    // Keep status/navigation bar icons readable in every theme.
+    LaunchedEffect(ActivePalette) {
+        val activity = ctx as? android.app.Activity ?: return@LaunchedEffect
+        val controller = androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        controller.isAppearanceLightStatusBars = ActivePalette.isLight
+        controller.isAppearanceLightNavigationBars = ActivePalette.isLight
+    }
 
     // Silent update check at most twice a day — banner appears if something new is published
     LaunchedEffect(Unit) {
@@ -236,32 +245,36 @@ fun KcalApp(store: Store) {
 
 @Composable
 fun AmbientBackground() {
-    // Static layered glow: same obsidian depth, but zero per-frame relayout/draw cost.
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF090A0D), Ink, Color(0xFF000000))))) {
+    // Static layered glow: same depth in every theme, zero per-frame relayout/draw cost.
+    val light = ActivePalette.isLight
+    val top = if (light) Color(0xFFFDF8EE) else Color(0xFF090A0D)
+    val bottom = if (light) Color(0xFFF1E7D6) else Color(0xFF000000)
+    val glow = if (light) 0.5f else 1f
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, Ink, bottom)))) {
         Box(
             Modifier.size(420.dp).align(Alignment.TopStart).offset(x = (-140).dp, y = (-178).dp)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color(0xFF5B6CFF).copy(alpha = 0.16f), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(Color(0xFF5B6CFF).copy(alpha = 0.16f * glow), Color.Transparent)))
         )
         Box(
             Modifier.size(320.dp).align(Alignment.TopEnd).offset(x = 72.dp, y = (-80).dp)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Turmeric.copy(alpha = 0.11f), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(Turmeric.copy(alpha = 0.11f * glow), Color.Transparent)))
         )
         Box(
             Modifier.size(380.dp).align(Alignment.BottomStart).offset(x = (-115).dp, y = 52.dp)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color(0xFFD9778A).copy(alpha = 0.10f), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(Color(0xFFD9778A).copy(alpha = 0.10f * glow), Color.Transparent)))
         )
         Box(
             Modifier.size(310.dp).align(Alignment.BottomEnd).offset(x = 72.dp, y = 22.dp)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Water.copy(alpha = 0.13f), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(Water.copy(alpha = 0.13f * glow), Color.Transparent)))
         )
         Box(
             Modifier.size(280.dp).align(Alignment.Center).offset(y = (-230).dp)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.045f), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.045f * glow), Color.Transparent)))
         )
     }
 }
@@ -278,7 +291,7 @@ private fun GlassNavBar(current: Int, onSelect: (Int) -> Unit) {
     val shape = RoundedCornerShape(34.dp)
     Box(
         Modifier.fillMaxWidth().shadow(20.dp, shape, clip = false)
-            .glass(shape, tint = Color(0xFF07080B), tintAlpha = 0.82f, sheen = 0.09f, topBorder = 0.24f, bottomBorder = 0.06f)
+            .glass(shape, tint = InkGlass, tintAlpha = 0.82f, sheen = 0.09f, topBorder = 0.24f, bottomBorder = 0.06f)
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(6.dp)) {
             val slotWidth = maxWidth / items.size
@@ -304,7 +317,12 @@ private fun GlassNavBar(current: Int, onSelect: (Int) -> Unit) {
                     }
                     .shadow(12.dp, CircleShape, clip = false, ambientColor = Water, spotColor = Water)
                     .clip(CircleShape)
-                    .background(Brush.verticalGradient(listOf(Color(0xFFF8FBFD), Color(0xFFD6E2ED), Color(0xFFB9CBDB))))
+                    .background(
+                        if (ActivePalette.isLight)
+                            Brush.verticalGradient(listOf(Color(0xFF3A9A6B), Color(0xFF2E7D52), Color(0xFF1F5C3B)))
+                        else
+                            Brush.verticalGradient(listOf(Color(0xFFF8FBFD), Color(0xFFD6E2ED), Color(0xFFB9CBDB)))
+                    )
                     .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.18f))), CircleShape)
             ) {
                 Box(
@@ -317,7 +335,7 @@ private fun GlassNavBar(current: Int, onSelect: (Int) -> Unit) {
                 items.forEach { (icon, label, idx) ->
                     val selected = current == idx
                     val fg by androidx.compose.animation.animateColorAsState(
-                        if (selected) Color(0xFF0A1218) else Muted,
+                        if (selected) (if (ActivePalette.isLight) Color.White else Color(0xFF0A1218)) else Muted,
                         spring(dampingRatio = 0.8f, stiffness = 320f), label = "navFg"
                     )
                     val sc by animateFloatAsState(
@@ -351,7 +369,7 @@ private fun MiniTodayBar(store: Store, version: Int, onLogFood: () -> Unit) {
     val shape = RoundedCornerShape(99.dp)
     Box(
         Modifier.fillMaxWidth().shadow(14.dp, shape, clip = false)
-            .glass(shape, tint = Color(0xFF0A0B0E), tintAlpha = 0.82f, sheen = 0.07f, topBorder = 0.20f, bottomBorder = 0.05f)
+            .glass(shape, tint = InkGlass, tintAlpha = 0.82f, sheen = 0.07f, topBorder = 0.20f, bottomBorder = 0.05f)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -389,7 +407,7 @@ private fun HeroStat(label: String, value: String) {
 private fun MacroTile(label: String, value: Double, target: Int, unit: String, color: Color) {
     Column(
         Modifier.width(146.dp).height(132.dp).clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(color.copy(alpha = 0.30f), color.copy(alpha = 0.10f), Color(0xFF0B0C10))))
+            .background(Brush.linearGradient(listOf(color.copy(alpha = 0.30f), color.copy(alpha = 0.10f), InkCard)))
             .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent)))
             .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.04f))), RoundedCornerShape(22.dp))
             .padding(14.dp),
@@ -460,9 +478,9 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
             }
             Box(
                 Modifier.size(46.dp).clip(CircleShape).pressable(onClick = onOpenProfile)
-                    .background(Brush.linearGradient(listOf(Color(0xFF2B2F37), Color(0xFF111318))))
+                    .background(Brush.linearGradient(listOf(Turmeric.copy(alpha = 0.22f), InkCard)))
                     .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.Transparent)))
-                    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.08f))), CircleShape),
+                    .border(1.dp, Hairline, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(store.name.firstOrNull()?.uppercase() ?: "K", fontWeight = FontWeight.ExtraBold, color = Cream, fontSize = 18.sp)
@@ -473,7 +491,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
         val heroShape = RoundedCornerShape(28.dp)
         Box(
             Modifier.fillMaxWidth().staggerIn(0).shadow(26.dp, heroShape, clip = false)
-                .glass(heroShape, tint = Color(0xFF0B0C0F), tintAlpha = 0.82f, sheen = 0.11f, topBorder = 0.25f, bottomBorder = 0.05f)
+                .glass(heroShape, tint = InkCard, tintAlpha = 0.82f, sheen = 0.11f, topBorder = 0.25f, bottomBorder = 0.05f)
         ) {
             Box(
                 Modifier.align(Alignment.TopEnd).size(200.dp).offset(x = 70.dp, y = (-84).dp).clip(CircleShape)
@@ -487,7 +505,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("TODAY'S ENERGY", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = Cream.copy(alpha = 0.72f), letterSpacing = 1.4.sp)
                     Row(
-                        Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.22f)).padding(horizontal = 10.dp, vertical = 5.dp),
+                        Modifier.clip(CircleShape).background(FieldFill).padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
@@ -612,8 +630,8 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
         // ── Motivation card ─────────────────────────────────────
         Box(
             Modifier.fillMaxWidth().staggerIn(3).clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF2B1C15), Color(0xFF17131A), Color(0xFF0A0B0E))))
-                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f))), RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Turmeric.copy(alpha = 0.16f), InkCard, Ink)))
+                .border(1.dp, Brush.verticalGradient(listOf(Hairline, Color.Transparent)), RoundedCornerShape(24.dp))
                 .padding(18.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -621,7 +639,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
                 Text(motivTitle, style = MaterialTheme.typography.titleLarge, color = Cream)
                 Text(motivText, color = Cream.copy(alpha = 0.80f), style = MaterialTheme.typography.bodyMedium, lineHeight = 20.sp)
                 Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.26f))
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(FieldFill)
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Text("→  $motivTip", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Cream.copy(alpha = 0.92f))
@@ -632,8 +650,8 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
         // ── Week streak card ────────────────────────────────────
         Box(
             Modifier.fillMaxWidth().staggerIn(4).clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF1D1911), Color(0xFF111214), Color(0xFF090A0C))))
-                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.04f))), RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Turmeric.copy(alpha = 0.10f), InkCard, Ink)))
+                .border(1.dp, Brush.verticalGradient(listOf(Hairline, Color.Transparent)), RoundedCornerShape(24.dp))
                 .padding(18.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -653,7 +671,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
                             Text(letter, fontSize = 10.sp, color = if (isToday) Turmeric else Muted, fontWeight = FontWeight.Bold)
                             Box(
                                 Modifier.size(38.dp).clip(CircleShape)
-                                    .background(if (done) Leaf else Color.White.copy(alpha = 0.07f))
+                                    .background(if (done) Leaf else FieldFill)
                                     .then(if (isToday) Modifier.border(1.5.dp, Turmeric, CircleShape) else Modifier),
                                 contentAlignment = Alignment.Center
                             ) {

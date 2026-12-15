@@ -2,6 +2,8 @@ package com.johnyohnedev.kcal
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -82,6 +84,41 @@ fun calcPlan(
 @Composable
 fun YouScreen(store: Store, updater: UpdateController, refresh: () -> Unit) {
     val ctx = LocalContext.current
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                if (text.isNullOrBlank()) throw IllegalArgumentException("Empty backup")
+                val summary = store.importJson(text)
+                refresh()
+                toast(ctx, summary)
+            } catch (e: Exception) {
+                toast(ctx, "That file is not a KCAL backup")
+            }
+        }
+    }
+    fun shareToday() {
+        val logs = store.logsOn(todayKey())
+        val t = totalsOf(logs)
+        val day = SimpleDateFormat("d MMM yyyy", Locale("en", "IN")).format(java.util.Date())
+        val text = buildString {
+            appendLine("KCAL · $day")
+            appendLine("${fmt(t.kcal)} kcal · P ${fmt(t.p)}g · C ${fmt(t.c)}g · F ${fmt(t.f)}g")
+            appendLine("Goal ${fmtI(store.goal)} kcal · Water ${store.water[todayKey()] ?: 0}/${store.waterGoal} glasses")
+            if (logs.isNotEmpty()) {
+                appendLine()
+                logs.forEach { appendLine("• ${it.name} · ${fmt(it.kcal * it.qty)} kcal") }
+            }
+            appendLine()
+            append("Tracked with KCAL — Kerala calorie tracker")
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "KCAL summary · $day")
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        ctx.startActivity(Intent.createChooser(intent, "Share today's summary"))
+    }
     var name by remember { mutableStateOf(store.name) }
     var goal by remember { mutableIntStateOf(store.goal) }
     var waterGoal by remember { mutableIntStateOf(store.waterGoal) }
@@ -146,6 +183,28 @@ fun YouScreen(store: Store, updater: UpdateController, refresh: () -> Unit) {
                 { sleepGoal = max(5, sleepGoal - 1); store.sleepGoalH = sleepGoal; store.save(); refresh() },
                 { sleepGoal = minOf(11, sleepGoal + 1); store.sleepGoalH = sleepGoal; store.save(); refresh() },
                 accent = Leaf)
+        }
+
+        // ── Appearance ──────────────────────────────────────────
+        SectionCard(index = 1) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Appearance", style = MaterialTheme.typography.titleMedium, color = Cream)
+                    Text("Four dark moods and a warm daylight theme", style = MaterialTheme.typography.bodySmall, color = Muted)
+                }
+                Text(ActivePalette.name, color = Turmeric, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KcalThemes.forEach { palette ->
+                    ThemeChip(palette, selected = ActivePalette.name == palette.name) {
+                        store.theme = palette.name
+                        store.save()
+                        ActivePalette = palette
+                        refresh()
+                        toast(ctx, "${palette.name} theme")
+                    }
+                }
+            }
         }
 
         UpdatesCard(store, updater)
@@ -227,6 +286,22 @@ fun YouScreen(store: Store, updater: UpdateController, refresh: () -> Unit) {
                     } ?: "Set a target weight ${if (goalKind == "bulk") "above" else "below"} current weight to see your ETA."),
                 style = MaterialTheme.typography.bodySmall, color = Muted, lineHeight = 17.sp
             )
+            val hM = (heightText.toDoubleOrNull() ?: 175.0) / 100.0
+            val wKg = weightText.toDoubleOrNull() ?: 70.0
+            val bmi = if (hM > 0) wKg / (hM * hM) else 0.0
+            if (bmi > 0) {
+                val bmiLabel = when {
+                    bmi < 18.5 -> "underweight"
+                    bmi < 25 -> "healthy"
+                    bmi < 30 -> "overweight"
+                    else -> "obese"
+                }
+                Text(
+                    "BMI ${"%.1f".format(bmi)} · $bmiLabel · healthy weight range " +
+                        "${"%.1f".format(18.5 * hM * hM)}–${"%.1f".format(24.9 * hM * hM)} kg",
+                    style = MaterialTheme.typography.bodySmall, color = Muted
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PrimaryPill("Use recommended", onClick = {
                     store.goal = plan.target; store.waterGoal = plan.glasses
@@ -264,6 +339,11 @@ fun YouScreen(store: Store, updater: UpdateController, refresh: () -> Unit) {
                 }
                 ctx.startActivity(Intent.createChooser(intent, "Export KCAL data"))
             }, modifier = Modifier.weight(1f), fontSize = 13)
+            GhostPill("Import backup", onClick = { importLauncher.launch(arrayOf("*/*")) },
+                modifier = Modifier.weight(1f), fontSize = 13)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostPill("Share today", onClick = { shareToday() }, modifier = Modifier.weight(1f), fontSize = 13)
             GhostPill("Reset today", onClick = {
                 store.logs.removeAll { it.date == todayKey() }
                 store.water.remove(todayKey()); store.save(); refresh()

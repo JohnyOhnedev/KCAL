@@ -83,6 +83,7 @@ class Store(context: Context) {
     var waterGoal: Int = prefs.getInt("waterGoal", 8)
     var glassMl: Int = prefs.getInt("glassMl", 250)
     var sleepGoalH: Int = prefs.getInt("sleepGoalH", 8)
+    var theme: String = prefs.getString("theme", "Obsidian") ?: "Obsidian"
     var schemaVersion: Int = prefs.getInt("schemaVersion", 0)
 
     var bodySex: String = prefs.getString("bodySex", "male") ?: "male"
@@ -236,6 +237,7 @@ class Store(context: Context) {
         e.putInt("waterGoal", waterGoal)
         e.putInt("glassMl", glassMl)
         e.putInt("sleepGoalH", sleepGoalH)
+        e.putString("theme", theme)
         e.putInt("schemaVersion", schemaVersion)
         e.putString("bodySex", bodySex)
         e.putInt("bodyAge", bodyAge)

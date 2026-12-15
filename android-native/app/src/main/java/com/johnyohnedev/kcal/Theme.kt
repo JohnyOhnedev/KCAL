@@ -17,7 +17,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -79,23 +82,70 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "1.4.2"
+const val APP_VERSION = "1.5.0"
 
-// KCAL palette — obsidian black glass with Kerala turmeric, leaf, clay and backwater teal accents
-val Cream = Color(0xFFF5F3EE)
-val Turmeric = Color(0xFFF2B857)
-val Leaf = Color(0xFF4DBB7C)
-val LeafDeep = Color(0xFF1D3D2E)
-val Clay = Color(0xFFE89A72)
-val Water = Color(0xFF55B4D0)
-val Ink = Color(0xFF030304)
-val InkRaised = Color(0xFF0D0E12)
-val InkCard = Color(0xFF101216)
-val InkGlass = Color(0xFF07080B)
-val Muted = Color(0xFFA8AFB9)
-val Dim = Color(0xFF707782)
+/** One complete KCAL colour set. Five ship in the app: four dark moods and one light. */
+data class KcalPalette(
+    val name: String,
+    val ink: Color, val inkRaised: Color, val inkCard: Color, val inkGlass: Color,
+    val cream: Color, val muted: Color, val dim: Color,
+    val turmeric: Color, val leaf: Color, val leafDeep: Color, val clay: Color, val water: Color,
+    val hairline: Color, val fill: Color, val isLight: Boolean = false
+)
 
-/** Translucent black-glass surface: tinted base, soft top sheen and a lit top edge. */
+val ObsidianPalette = KcalPalette(
+    "Obsidian", Color(0xFF030304), Color(0xFF0D0E12), Color(0xFF101216), Color(0xFF07080B),
+    Color(0xFFF5F3EE), Color(0xFFA8AFB9), Color(0xFF707782),
+    Color(0xFFF2B857), Color(0xFF4DBB7C), Color(0xFF1D3D2E), Color(0xFFE89A72), Color(0xFF55B4D0),
+    Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.055f)
+)
+val MidnightPalette = KcalPalette(
+    "Midnight", Color(0xFF05070F), Color(0xFF0C1120), Color(0xFF101728), Color(0xFF070B16),
+    Color(0xFFEFF3FB), Color(0xFF9EAAC4), Color(0xFF6B7794),
+    Color(0xFFF2B857), Color(0xFF5AA9E6), Color(0xFF16243A), Color(0xFFE89A72), Color(0xFF55B4D0),
+    Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.055f)
+)
+val ForestPalette = KcalPalette(
+    "Forest", Color(0xFF04120C), Color(0xFF0A1C13), Color(0xFF0E2418), Color(0xFF06150E),
+    Color(0xFFF1F6EF), Color(0xFFA3BBA9), Color(0xFF6E8774),
+    Color(0xFFE9C46A), Color(0xFF7BD389), Color(0xFF143A24), Color(0xFFE8A87C), Color(0xFF63C7B2),
+    Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.055f)
+)
+val EmberPalette = KcalPalette(
+    "Ember", Color(0xFF120A07), Color(0xFF1D110C), Color(0xFF241610), Color(0xFF160C08),
+    Color(0xFFF8F0E7), Color(0xFFC4AFA0), Color(0xFF8A7568),
+    Color(0xFFF0A868), Color(0xFF8FBF7A), Color(0xFF3A2418), Color(0xFFE88A6A), Color(0xFF6FB6C9),
+    Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.055f)
+)
+val DaylightPalette = KcalPalette(
+    "Daylight", Color(0xFFF6F1E7), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF),
+    Color(0xFF1C2A22), Color(0xFF5B6B61), Color(0xFF8B978F),
+    Color(0xFFA9660F), Color(0xFF2E7D52), Color(0xFFDDEBDD), Color(0xFFB85F3C), Color(0xFF2A7C99),
+    Color.Black.copy(alpha = 0.10f), Color.Black.copy(alpha = 0.045f), isLight = true
+)
+
+val KcalThemes: List<KcalPalette> = listOf(ObsidianPalette, MidnightPalette, ForestPalette, EmberPalette, DaylightPalette)
+fun paletteFor(name: String): KcalPalette = KcalThemes.firstOrNull { it.name.equals(name, true) } ?: ObsidianPalette
+
+/** Active palette — a Compose state, so every colour read below recomposes on theme change. */
+var ActivePalette by mutableStateOf(ObsidianPalette)
+
+val Cream: Color get() = ActivePalette.cream
+val Turmeric: Color get() = ActivePalette.turmeric
+val Leaf: Color get() = ActivePalette.leaf
+val LeafDeep: Color get() = ActivePalette.leafDeep
+val Clay: Color get() = ActivePalette.clay
+val Water: Color get() = ActivePalette.water
+val Ink: Color get() = ActivePalette.ink
+val InkRaised: Color get() = ActivePalette.inkRaised
+val InkCard: Color get() = ActivePalette.inkCard
+val InkGlass: Color get() = ActivePalette.inkGlass
+val Muted: Color get() = ActivePalette.muted
+val Dim: Color get() = ActivePalette.dim
+val Hairline: Color get() = ActivePalette.hairline
+val FieldFill: Color get() = ActivePalette.fill
+
+/** Translucent glass surface: tinted base, soft top sheen and a lit top edge. */
 fun Modifier.glass(
     shape: Shape,
     tint: Color = InkGlass,
@@ -103,11 +153,16 @@ fun Modifier.glass(
     sheen: Float = 0.08f,
     topBorder: Float = 0.20f,
     bottomBorder: Float = 0.05f
-): Modifier = this
-    .clip(shape)
-    .background(tint.copy(alpha = tintAlpha))
-    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = sheen), Color.White.copy(alpha = 0.015f), Color.Transparent)))
-    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = topBorder), Color.White.copy(alpha = bottomBorder))), shape)
+): Modifier {
+    val light = ActivePalette.isLight
+    val edgeTop = if (light) Color.Black.copy(alpha = topBorder * 0.45f) else Color.White.copy(alpha = topBorder)
+    val edgeBottom = if (light) Color.Black.copy(alpha = bottomBorder * 0.45f) else Color.White.copy(alpha = bottomBorder)
+    return this
+        .clip(shape)
+        .background(tint.copy(alpha = tintAlpha))
+        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = sheen), Color.White.copy(alpha = 0.015f), Color.Transparent)))
+        .border(1.dp, Brush.verticalGradient(listOf(edgeTop, edgeBottom)), shape)
+}
 
 val BodyFont = FontFamily(
     Font(R.font.manrope_regular),
@@ -162,17 +217,41 @@ fun mb(bytes: Long): String = "%.1f".format(bytes / 1048576.0)
 fun tileColors(food: Food): Pair<Color, Color> =
     TileGradients[((food.tone % TileGradients.size) + TileGradients.size) % TileGradients.size]
 
-/** Springy press-scale feedback with no ripple — used on every tappable surface. */
+/** Springy press feedback plus a minimal hover bloom — used on every tappable surface. */
 @Composable
 fun Modifier.pressable(enabled: Boolean = true, onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val hovered by source.collectIsHoveredAsState()
     val scale by animateFloatAsState(
-        if (pressed && enabled) 0.965f else 1f,
+        when {
+            !enabled -> 1f
+            pressed -> 0.965f
+            hovered -> 1.018f
+            else -> 1f
+        },
         spring(dampingRatio = 0.55f, stiffness = 700f), label = "pressScale"
     )
-    return this.graphicsLayer { scaleX = scale; scaleY = scale }
+    val bloom by animateFloatAsState(
+        if (hovered && enabled) 1f else 0f,
+        tween(220, easing = FastOutSlowInEasing), label = "hoverBloom"
+    )
+    return this
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .drawBehind {
+            if (bloom > 0.01f) {
+                val r = size.maxDimension * 0.72f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(Turmeric.copy(alpha = 0.13f * bloom), Color.Transparent),
+                        center = center, radius = r
+                    ),
+                    radius = r, center = center
+                )
+            }
+        }
         .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
+        .hoverable(source)
 }
 
 /** Quick, capped rise-and-fade entrance — keeps screen switches snappy, never sluggish. */
@@ -195,6 +274,29 @@ fun Modifier.staggerIn(index: Int = 0, key: Any? = Unit): Modifier {
     return this.graphicsLayer { alpha = a; translationY = ty.dp.toPx() }
 }
 
+/** Theme swatch chip: a tiny ink → accent → leaf gradient plus the theme name. */
+@Composable
+fun ThemeChip(palette: KcalPalette, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.height(38.dp).clip(CircleShape).pressable(onClick = onClick)
+            .background(if (selected) palette.turmeric.copy(alpha = 0.16f) else FieldFill)
+            .border(1.dp, if (selected) palette.turmeric.copy(alpha = 0.55f) else Hairline, CircleShape)
+            .padding(horizontal = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Box(
+            Modifier.size(13.dp).clip(CircleShape)
+                .background(Brush.linearGradient(listOf(palette.ink, palette.turmeric, palette.leaf)))
+                .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+        )
+        Text(
+            palette.name, color = if (selected) palette.turmeric else Cream,
+            fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
+        )
+    }
+}
+
 @Composable
 fun FoodTile(food: Food, size: Int = 50, radius: Int = 15) {
     val (c1, c2) = tileColors(food)
@@ -208,7 +310,7 @@ fun FoodTile(food: Food, size: Int = 50, radius: Int = 15) {
         if (emoji != null) {
             Text(emoji, fontSize = (size * 0.46f).sp)
         } else {
-            Text(food.name.take(1).uppercase(), color = Cream, fontWeight = FontWeight.ExtraBold, fontSize = (size / 2.4).sp)
+            Text(food.name.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = (size / 2.4).sp)
         }
     }
 }
@@ -247,7 +349,7 @@ fun FoodPoster(food: Food, onClick: () -> Unit) {
                 Modifier.align(Alignment.BottomStart).padding(8.dp).clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.42f)).padding(horizontal = 9.dp, vertical = 4.dp)
             ) {
-                Text("${food.kcal} kcal", color = Cream, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("${food.kcal} kcal", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -262,7 +364,7 @@ fun KcalRing(
     size: Int,
     stroke: Float,
     color: Color,
-    track: Color = Color.White.copy(alpha = 0.14f),
+    track: Color = Hairline,
     content: @Composable () -> Unit
 ) {
     val anim by animateFloatAsState(progress.coerceIn(0f, 1f), spring(dampingRatio = 0.78f, stiffness = 110f), label = "ringArc")
@@ -318,7 +420,7 @@ fun KcalProgressBar(
         fraction.coerceIn(0f, 1f),
         spring(dampingRatio = 0.8f, stiffness = 180f, visibilityThreshold = 0.001f), label = "barFill"
     )
-    Box(modifier.fillMaxWidth().height(height.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.09f))) {
+    Box(modifier.fillMaxWidth().height(height.dp).clip(CircleShape).background(Hairline)) {
         Box(
             Modifier.fillMaxWidth().fillMaxHeight()
                 .graphicsLayer {
@@ -350,16 +452,16 @@ fun PillChip(
     accent: Color = Turmeric
 ) {
     val bg by androidx.compose.animation.animateColorAsState(
-        if (selected) accent else Color.White.copy(alpha = 0.06f),
+        if (selected) accent else FieldFill,
         spring(dampingRatio = 0.8f, stiffness = 350f), label = "chipBg"
     )
     val fg by androidx.compose.animation.animateColorAsState(
-        if (selected) Color(0xFF1A1203) else Cream,
+        if (selected) (if (ActivePalette.isLight) Color.White else Color(0xFF1A1203)) else Cream,
         label = "chipFg"
     )
     Row(
         modifier.height(36.dp).clip(CircleShape).pressable(onClick = onClick).background(bg)
-            .then(if (!selected) Modifier.border(1.dp, Color.White.copy(alpha = 0.11f), CircleShape) else Modifier)
+            .then(if (!selected) Modifier.border(1.dp, Hairline, CircleShape) else Modifier)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -405,8 +507,8 @@ fun GhostPill(
 ) {
     Row(
         modifier.height(height.dp).clip(CircleShape).pressable(enabled = enabled, onClick = onClick)
-            .background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
+            .background(FieldFill)
+            .border(1.dp, Hairline, CircleShape)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)
@@ -438,8 +540,8 @@ fun StepperButton(
     onClick: () -> Unit
 ) {
     val tint = if (emphasized) accent else Cream
-    val fill = if (emphasized) accent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.055f)
-    val edge = if (emphasized) accent.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.13f)
+    val fill = if (emphasized) accent.copy(alpha = 0.16f) else FieldFill
+    val edge = if (emphasized) accent.copy(alpha = 0.38f) else Hairline
     Box(
         Modifier.size(38.dp).clip(CircleShape).pressable(onClick = onClick)
             .background(fill)
@@ -514,11 +616,11 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, actionLabel: Str
 @Composable
 fun kcalFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Cream, unfocusedTextColor = Cream, disabledTextColor = Muted,
-    focusedContainerColor = Color.White.copy(alpha = 0.05f), unfocusedContainerColor = Color.White.copy(alpha = 0.045f),
-    disabledContainerColor = Color.White.copy(alpha = 0.03f), errorContainerColor = Color.White.copy(alpha = 0.05f),
+    focusedContainerColor = FieldFill, unfocusedContainerColor = FieldFill,
+    disabledContainerColor = FieldFill, errorContainerColor = FieldFill,
     cursorColor = Turmeric, errorCursorColor = Clay,
-    focusedBorderColor = Turmeric.copy(alpha = 0.75f), unfocusedBorderColor = Color.White.copy(alpha = 0.10f),
-    disabledBorderColor = Color.White.copy(alpha = 0.06f), errorBorderColor = Clay,
+    focusedBorderColor = Turmeric.copy(alpha = 0.75f), unfocusedBorderColor = Hairline,
+    disabledBorderColor = Hairline, errorBorderColor = Clay,
     focusedLeadingIconColor = Turmeric, unfocusedLeadingIconColor = Muted,
     focusedTrailingIconColor = Cream, unfocusedTrailingIconColor = Muted,
     focusedLabelColor = Turmeric, unfocusedLabelColor = Muted, disabledLabelColor = Dim,
@@ -559,8 +661,8 @@ fun KcalField(
 fun StatTile(value: String, label: String, modifier: Modifier = Modifier, accent: Color = Cream) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color.White.copy(alpha = 0.045f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
+        color = FieldFill,
+        border = BorderStroke(1.dp, Hairline),
         modifier = modifier
     ) {
         Column(Modifier.padding(horizontal = 6.dp, vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {

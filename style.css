@@ -32,6 +32,42 @@
   --shadow:0 16px 36px rgba(20,67,46,.14), inset 0 1px 0 rgba(255,255,255,.85);
   color-scheme:light;
 }
+:root[data-theme="midnight"]{
+  --ink:#EAF0FA; --ink-soft:#9FB0C6; --turmeric:#F0B64F; --clay:#E8A87C;
+  --leaf:#5AA9E6; --leaf-deep:#16243A;
+  --phone-bg:linear-gradient(180deg,#0B1224,#070B16 55%,#04060D);
+  --glass:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.04));
+  --glass-strong:linear-gradient(180deg,rgba(20,30,52,.94),rgba(8,12,24,.97));
+  --stroke:rgba(255,255,255,.15); --track:rgba(255,255,255,.11);
+  --field-bg:rgba(255,255,255,.07); --field-border:rgba(255,255,255,.17);
+  --chip-bg:rgba(255,255,255,.07);
+  --shadow:0 16px 36px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.13);
+  color-scheme:dark;
+}
+:root[data-theme="forest"]{
+  --ink:#F1F6EF; --ink-soft:#A3BBA9; --turmeric:#E9C46A; --clay:#E8A87C;
+  --leaf:#7BD389; --leaf-deep:#143A24;
+  --phone-bg:linear-gradient(180deg,#0A1C13,#06150E 55%,#04120C);
+  --glass:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.04));
+  --glass-strong:linear-gradient(180deg,rgba(16,40,26,.94),rgba(6,21,14,.97));
+  --stroke:rgba(255,255,255,.15); --track:rgba(255,255,255,.11);
+  --field-bg:rgba(255,255,255,.07); --field-border:rgba(255,255,255,.17);
+  --chip-bg:rgba(255,255,255,.07);
+  --shadow:0 16px 36px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.13);
+  color-scheme:dark;
+}
+:root[data-theme="ember"]{
+  --ink:#F8F0E7; --ink-soft:#C4AFA0; --turmeric:#F0A868; --clay:#E88A6A;
+  --leaf:#8FBF7A; --leaf-deep:#3A2418;
+  --phone-bg:linear-gradient(180deg,#1D110C,#160C08 55%,#120A07);
+  --glass:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.04));
+  --glass-strong:linear-gradient(180deg,rgba(40,24,17,.94),rgba(18,10,7,.97));
+  --stroke:rgba(255,255,255,.15); --track:rgba(255,255,255,.11);
+  --field-bg:rgba(255,255,255,.07); --field-border:rgba(255,255,255,.17);
+  --chip-bg:rgba(255,255,255,.07);
+  --shadow:0 16px 36px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.13);
+  color-scheme:dark;
+}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{
@@ -550,6 +586,9 @@ label.pill-btn{display:inline-flex; align-items:center; justify-content:center}
 .profile-card{padding:6px 18px 18px; margin-bottom:14px}
 .stepper-row{display:flex; justify-content:space-between; align-items:center; padding:16px 0; border-top:1px solid var(--stroke); margin-top:14px; gap:12px}
 .stepper-row strong{font-size:15px; display:block}
+.theme-row{flex-wrap:wrap; gap:12px}
+.theme-seg{flex-wrap:wrap; border-radius:20px; justify-content:flex-start; max-width:100%}
+.theme-seg button{padding:8px 12px; font-size:12px}
 .stepper-row small{font-size:12px; color:var(--ink-soft); font-weight:700}
 .stepper{display:flex; align-items:center; gap:14px; flex:none}
 .stepper button{width:36px;height:36px;border-radius:50%; font-size:19px; font-weight:800;
@@ -606,6 +645,27 @@ label.pill-btn{display:inline-flex; align-items:center; justify-content:center}
   background:linear-gradient(135deg,#2A7A52,#14432E); box-shadow:0 14px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.3);
   transition:transform .4s var(--spring), opacity .3s}
 .toast.show{transform:translate3d(-50%,0,0) scale(1); opacity:1}
+
+/* ── Minimal hover + bloom (mouse/trackpad only; touch is unaffected) ── */
+@media (hover:hover) and (pointer:fine){
+  .food-card,.recent-card,.chip,.quick-btn,.pill-btn,.round-btn,.tab,.text-btn,.add-btn,
+  .stepper button,.seg button,.quality-row button,.portion-row button,.meal-row button,
+  .log-btn,.food-add,.close-btn,.li-del,.sheet-delete,.danger-btn,.day-chip .d-ring,
+  .theme-seg button,.acc-details summary{transition:transform .28s var(--spring), box-shadow .28s var(--ease), background .22s, color .22s, border-color .22s}
+  .food-card:hover{transform:translateY(-2px); box-shadow:0 18px 38px rgba(0,0,0,.42), 0 0 0 1px rgba(240,182,79,.16), inset 0 1px 0 rgba(255,255,255,.16)}
+  .recent-card:hover{transform:translateY(-2px) scale(1.01); box-shadow:0 12px 26px rgba(0,0,0,.35), 0 0 18px rgba(62,155,104,.18)}
+  .chip:hover{transform:translateY(-1px); border-color:rgba(240,182,79,.35)}
+  .pill-btn:hover,.log-btn:hover,.add-btn:hover{transform:translateY(-1px); box-shadow:0 14px 30px rgba(0,0,0,.4), 0 0 22px rgba(62,155,104,.22), inset 0 1px 0 rgba(255,255,255,.3)}
+  .round-btn:hover,.stepper button:hover,.food-add:hover{transform:scale(1.06); box-shadow:0 0 18px rgba(240,182,79,.25)}
+  .tab:hover svg{transform:translateY(-2px) scale(1.08)}
+  .food-card:hover .food-add{transform:scale(1.08); box-shadow:0 0 20px rgba(62,155,104,.35)}
+  .text-btn:hover{opacity:.85}
+  .day-chip .d-ring:hover{transform:scale(1.06); box-shadow:0 0 16px rgba(240,182,79,.22)}
+  .hero::after,.motiv-card::after{content:""; position:absolute; inset:-30%; pointer-events:none; opacity:.55; transition:opacity .3s var(--ease)}
+  .hero::after{background:radial-gradient(circle at 72% 18%, rgba(240,182,79,.18), transparent 58%)}
+  .motiv-card::after{background:radial-gradient(circle at 18% 82%, rgba(62,155,104,.16), transparent 58%)}
+  .hero:hover::after,.motiv-card:hover::after{opacity:1}
+}
 
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important}

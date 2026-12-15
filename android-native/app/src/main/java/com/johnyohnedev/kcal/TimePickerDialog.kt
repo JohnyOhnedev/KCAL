@@ -48,8 +48,8 @@ fun TimeField(
 ) {
     Column(
         modifier.clip(RoundedCornerShape(16.dp)).pressable(onClick = onClick)
-            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.035f))))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+            .background(FieldFill)
+            .border(1.dp, Hairline, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 11.dp)
     ) {
         Text(label, fontSize = 11.sp, color = Muted, fontWeight = FontWeight.SemiBold)
@@ -69,11 +69,11 @@ private fun TimeChip(
 ) {
     Box(
         modifier.height(42.dp).clip(RoundedCornerShape(13.dp)).pressable(onClick = onClick)
-            .background(if (selected) accent else Color.White.copy(alpha = 0.06f))
-            .then(if (!selected) Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(13.dp)) else Modifier),
+            .background(if (selected) accent else FieldFill)
+            .then(if (!selected) Modifier.border(1.dp, Hairline, RoundedCornerShape(13.dp)) else Modifier),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (selected) Color(0xFF06171E) else Cream, fontSize = 15.sp,
+        Text(text, color = if (selected) (if (ActivePalette.isLight) Color.White else Color(0xFF06171E)) else Cream, fontSize = 15.sp,
             fontWeight = FontWeight.ExtraBold)
     }
 }
@@ -108,8 +108,8 @@ fun KcalTimePickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF15171C), Color(0xFF07080B))))
-                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))), RoundedCornerShape(28.dp))
+                .background(Brush.verticalGradient(listOf(InkCard, Ink)))
+                .border(1.dp, Hairline, RoundedCornerShape(28.dp))
                 .padding(20.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -149,7 +149,7 @@ fun KcalTimePickerDialog(
                         onClick = { onSave("%02d:%02d".format(hour24, minute)) },
                         modifier = Modifier.weight(1f),
                         bg = accent,
-                        fg = Color(0xFF06171E)
+                        fg = if (ActivePalette.isLight) Color.White else Color(0xFF06171E)
                     )
                 }
             }

@@ -71,8 +71,8 @@ fun KcalDialog(onDismiss: () -> Unit, content: @Composable androidx.compose.foun
         Surface(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(max = 730.dp).imePadding(),
             shape = RoundedCornerShape(28.dp),
-            color = Color(0xFF0C0D11),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+            color = InkCard,
+            border = BorderStroke(1.dp, Hairline),
             shadowElevation = 24.dp,
             tonalElevation = 0.dp
         ) {
@@ -266,11 +266,11 @@ fun AddFoodDialog(
                 Modifier.size(38.dp).clip(CircleShape).pressable {
                     if (isFav) store.favs.remove(food.id) else store.favs.add(food.id)
                     store.save(); onRefresh()
-                }.background(Color.White.copy(alpha = 0.06f)),
+                }.background(FieldFill),
                 contentAlignment = Alignment.Center
             ) { Text(if (isFav) "★" else "☆", fontSize = 18.sp, color = if (isFav) Turmeric else Muted) }
             Box(
-                Modifier.size(38.dp).clip(CircleShape).pressable(onClick = onDismiss).background(Color.White.copy(alpha = 0.06f)),
+                Modifier.size(38.dp).clip(CircleShape).pressable(onClick = onDismiss).background(FieldFill),
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = Muted, modifier = Modifier.size(18.dp)) }
         }
@@ -393,7 +393,7 @@ fun CustomFoodDialog(store: Store, initial: Food?, onDismiss: () -> Unit, onSave
                 Text("Full macros, saved to Mine", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
             Box(
-                Modifier.size(38.dp).clip(CircleShape).pressable(onClick = onDismiss).background(Color.White.copy(alpha = 0.06f)),
+                Modifier.size(38.dp).clip(CircleShape).pressable(onClick = onDismiss).background(FieldFill),
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = Muted, modifier = Modifier.size(18.dp)) }
         }

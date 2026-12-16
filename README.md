@@ -4,11 +4,12 @@ A free, mobile-first calorie tracker built for Kerala food. No subscription, no 
 
 KCAL ships in two builds from one food database: a **native Android app** (Kotlin + Jetpack Compose, the current primary build) and the original **web/PWA app** — plus a legacy WebView APK kept for the web build's barcode lookup.
 
-> **Current version: v1.5.4** (versionCode 14, on `main`) · **Latest published release: [v1.5.4](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.5.4)** · **1,700 foods** · Android 7.0+ (minSdk 24)
+> **Current version: v1.6.0** (versionCode 15, on `main`) · **Latest published release: [v1.5.4](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.5.4)** · **1,700 foods** · Android 7.0+ (minSdk 24) · iPhone/iPad via the installable web app
 
 ## What's new
 
-- **v1.5.4** — **Over-limit macro alerts**: macro tiles and bars flash red and show OVER when Protein, Carbs, Fat or Sugar goes above its recommended limit (Fibre is excluded). Works on Today and Progress in both native and web. Version bumped to **1.5.4** (versionCode 14).
+- **v1.6.0** — **iPhone + iPad support and Fibre alerts**: Fibre now shows the same red flashing OVER alert as the other macros when it goes above 28 g (Today and Progress, native and web). The web app is now a full cross-platform app: on iPhone/iPad open it in Safari, tap **Share → Add to Home Screen**, and it runs full-screen like a native app — Apple touch icon, black-translucent status bar, notch/Dynamic Island safe areas, a portrait home-screen manifest, offline service-worker caching, iOS-safe inputs and selects, and an **Install app** card in “You” that walks you through Android Chrome install or iPhone Add to Home Screen. Android keeps the native APK plus the same installable web app. Version bumped to **1.6.0** (versionCode 15).
+- **v1.5.4** — **Over-limit macro alerts**: macro tiles and bars flash red and show OVER when Protein, Carbs, Fat or Sugar goes above its recommended limit (Fibre was added in 1.6.0). Works on Today and Progress in both native and web. Version bumped to **1.5.4** (versionCode 14).
 - **v1.5.3** — **Faster theme notice**: the theme-change popup is now an in-app notice that fades fast and is replaced at once when you tap another theme, so it never shows a previous theme name. Other toasts cancel the one before them. Version bumped to **1.5.3** (versionCode 13).
 - **v1.5.2** — **Weight-based macros in “Your day at a glance”**: “Use recommended” now saves protein (body weight × goal rate), carbs and fat targets from your body profile, not just calories and water. The Today macro tiles, Progress bars, food-sheet percentages and achievements all use these targets. The You planner shows Carbs / day and Fat / day too. Changing the daily goal by hand returns to the default calorie split. Version bumped to **1.5.2** (versionCode 12).
 - **v1.5.1** — **Cleaner You tab and smoother motion**: the **Appearance** (themes) card and the **App updates** card now sit at the bottom of the You tab, after Export / Import / Share / Reset. The input fields were rebuilt: the old floating label drew a dark box behind Age, Height, Weight and Target weight, so the label now sits above the box with no box and no cut in the border. Every input field animates on focus (border, fill, label and icon colours, a small lift), theme chips and time-picker chips glide between states, the update card cross-fades its status, and a theme change now fades in softly while the background glow colours move to the new theme. Version bumped to **1.5.1** (versionCode 11).
@@ -43,6 +44,17 @@ This repo is **private**, and GitHub Pages for private repos needs a paid plan �
 3. Tap to install. It's the same package (`com.johnyohnedev.kcal`) as the old WebView build, so it replaces it — but the native app has its own on-device data store and starts at a true zero.
 4. After that, updates arrive **inside the app** (You tab → App updates, at the bottom of the tab): verified download, one tap to install.
 
+### iPhone / iPad (web app installed to the home screen)
+
+The web app is the iOS build — it is one codebase for both Android and iOS.
+To use it on an iPhone or iPad:
+
+1. Serve this folder over HTTPS (any static host) — HTTPS is what lets the service worker cache the app for offline use. For a quick same-Wi-Fi test, `python -m http.server 8000` also works, but offline caching needs HTTPS (`localhost` works for desktop testing).
+2. Open the link in **Safari** on the iPhone/iPad.
+3. Tap **Share (□↑) → Add to Home Screen → Add**.
+
+KCAL then opens full-screen from its icons with no browser chrome, respects the notch and home bar, and keeps working offline after the first load. On iPhone, the home-screen app has its own storage from Safari: use **Export my data** in Safari and **Import backup** inside the home-screen app to move your log across.
+
 ### Web app (no install)
 
 ```bash
@@ -50,11 +62,11 @@ This repo is **private**, and GitHub Pages for private repos needs a paid plan �
 python -m http.server 8000
 ```
 
-Then open `http://<your-computer-ip>:8000` on your phone (same Wi-Fi) and use **Add to Home Screen** to install it like an app — or just open `index.html` in any browser. It works offline-first with no build step, and everything is stored only on that phone (`localStorage`).
+Then open `http://<your-computer-ip>:8000` on your phone (same Wi-Fi) and use **Add to Home Screen** to install it like an app — or just open `index.html` in any browser. It works offline-first with no build step, and everything is stored only on that phone (`localStorage`). On Android, Chrome offers a one-tap **Install** prompt from the “You” tab; on iPhone, the same card shows the exact Safari steps.
 
 ## Build from source
 
-**Native Android app** (current build, v1.5.4) — prerequisites: JDK 17 + Android SDK 34.
+**Native Android app** (current build, v1.6.0) — prerequisites: JDK 17 + Android SDK 34.
 
 ```powershell
 cd android-native
@@ -85,7 +97,8 @@ python android-native/tools/generate_foods.py
 
 | Path | Purpose |
 | --- | --- |
-| `index.html`, `style.css`, `app.js` | Web/PWA app screens, glass design system, and logic (also the WebView build's source) |
+| `index.html`, `style.css`, `app.js` | Cross-platform web/PWA app (Android + iOS home-screen app) — screens, glass design system, and logic (also the WebView build's source) |
+| `sw.js`, `manifest.webmanifest`, `icons/`, `apple-touch-icon.png` | Offline shell, install metadata, Android/iOS app icons |
 | `data.js` | Food database — **1,700 foods** (568 hand-curated core + 1,132 generated expanded pantry), the single source of truth for every build; add your own foods here |
 | `android-native/` | Native Kotlin + Jetpack Compose app (current primary build) — `MainActivity.kt` (Today/Foods/Progress/You, fasting, sleep), `FoodsScreen.kt`, `ProgressScreen.kt`, `YouScreen.kt`, `Theme.kt` (five palettes, animated fields, buttons and cards), `Store.kt` (on-device persistence), `UpdateManager.kt`, generated `Foods.kt` |
 | `android/` | Legacy WebView wrapper (v1.1.1) around the web build |

@@ -7,7 +7,9 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const fmt = n => Math.round(n).toLocaleString("en-IN");
 const KEY = "kcal-v1";
-const APP_VERSION = "1.1.4";
+const APP_VERSION = "1.6.0";
+const isAndroid = /Android/i.test(navigator.userAgent);
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const iso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const todayISO = () => iso(new Date());
 const addDays = (base,n) => { const d=new Date(base); d.setDate(d.getDate()+n); return d; };
@@ -206,7 +208,7 @@ function macroRows(el, t, compact){
   ];
   el.innerHTML = (compact? rows.slice(0,3) : rows).map(([label,val,target,cls,u])=>{
     const pct=Math.min(100, target? val/target*100:0);
-    const over = label!=="Fibre" && target>0 && val>target;
+    const over = target>0 && val>target;
     return `<div class="macro-row${over?" over":""}"><div class="m-top"><span>${label}${over?` <em class="over-tag">OVER</em>`:""}</span><span><b>${Math.round(val)}${u}</b> / ${target}${u}</span></div>
       <div class="m-bar"><div class="m-fill ${cls}" data-w="${pct}"></div></div></div>`;
   }).join("");
@@ -1178,7 +1180,8 @@ function renderProgress(){
     ];
     $("#progressMacros").innerHTML=`<div class="macro-grid">`+rows.map(([label,val,target,cls,u],i)=>{
       const pct=Math.min(100, target? val/target*100:0);
-      return `<div class="macro-row ${i===rows.length-1?"wide":""}"><div class="m-top"><span>${label}</span><span><b>${Math.round(val)}${u}</b> / ${target}${u}</span></div><div class="m-bar"><div class="m-fill ${cls}" data-w="${pct}"></div></div></div>`;
+      const over=target>0 && val>target;
+      return `<div class="macro-row${over?" over":""} ${i===rows.length-1?"wide":""}"><div class="m-top"><span>${label}${over?` <em class="over-tag">OVER</em>`:""}</span><span><b>${Math.round(val)}${u}</b> / ${target}${u}</span></div><div class="m-bar"><div class="m-fill ${cls}" data-w="${pct}"></div></div></div>`;
     }).join("")+`</div>`;
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
       $$("#progressMacros .m-fill").forEach(f=>f.style.transform=`scaleX(${Math.min(1, (parseFloat(f.dataset.w)||0)/100)})`);
@@ -1230,7 +1233,7 @@ $("#checkUpdateBtn").addEventListener("click",async()=>{
     const latest=String(rel.tag_name||"").replace(/^v/,"");
     state.lastUpdateCheck=Date.now(); save();
     if(cmpVer(latest,APP_VERSION)>0){
-      const apk=(rel.assets||[]).find(a=>/\.apk$/i.test(a.name));
+      const apk=isAndroid ? (rel.assets||[]).find(a=>/\.apk$/i.test(a.name)) : null;
       $("#updateNotes").textContent=`v${latest} is available.`+(rel.body? " "+String(rel.body).slice(0,220):"");
       const btn=$("#updateDownloadBtn");
       btn.href=apk?apk.browser_download_url:rel.html_url;
@@ -1416,6 +1419,35 @@ $("#resetBtn").addEventListener("click",()=>{
   state.logs[todayISO()]=[]; state.water[todayISO()]=0; save(); renderAll();
   toast("Today cleared — fresh start");
 });
+
+/* ── Install (Android + iPhone home screen) & offline shell ── */
+const isStandalone = () => (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true);
+let installPrompt = null;
+addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installPrompt=e; paintInstall(); });
+function paintInstall(){
+  const st=$("#installStatus"), btn=$("#installBtn"); if(!st || !btn) return;
+  if(isStandalone()){ st.textContent="Installed — you're using the home-screen app"; btn.hidden=true; return; }
+  btn.hidden=false;
+  if(installPrompt){ st.textContent="One tap — add KCAL to your home screen"; btn.textContent="Install"; }
+  else if(isIOS){ st.textContent="On iPhone: tap Share (□↑), then “Add to Home Screen”"; btn.textContent="How to"; }
+  else { st.textContent="Open in Chrome (Android) or Safari (iPhone) to install"; btn.textContent="Install"; }
+}
+const installBtn=$("#installBtn");
+if(installBtn) installBtn.addEventListener("click", async()=>{
+  if(installPrompt){
+    installPrompt.prompt();
+    try{ await installPrompt.userChoice; }catch(e){}
+    installPrompt=null; paintInstall(); return;
+  }
+  if(isIOS) toast("Tap Share (□↑) in Safari, then “Add to Home Screen”");
+  else if(isAndroid) toast("Open the menu (⋮) and tap “Add to Home screen”");
+  else toast("Open KCAL in Chrome (Android) or Safari (iPhone) to install");
+});
+paintInstall();
+if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost" || location.hostname==="127.0.0.1")){
+  addEventListener("load", ()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); });
+}
+if(navigator.storage && navigator.storage.persist){ try{ navigator.storage.persist().catch(()=>{}); }catch(e){} }
 
 /* ── Boot ──────────────────────────────────────────────── */
 function renderAll(){ renderToday(); renderFoods(); paintProfile(); }

@@ -236,7 +236,7 @@ fun ProgressScreen(store: Store, version: Int = 0) {
                 MacroBar("Protein", t.p, macroGoal.first, "g", Leaf)
                 MacroBar("Carbs", t.c, macroGoal.second, "g", Turmeric)
                 MacroBar("Fat", t.f, macroGoal.third, "g", Clay)
-                MacroBar("Fibre", t.fibre, 28, "g", Color(0xFF63B7C9), warnOver = false)
+                MacroBar("Fibre", t.fibre, 28, "g", Color(0xFF63B7C9))
                 MacroBar("Sugar", t.sugar, 50, "g", Color(0xFFE0708A))
             }
         }

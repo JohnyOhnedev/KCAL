@@ -647,7 +647,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
                 item { MacroTile("Protein", t.p, proteinGoal, "g", Leaf) }
                 item { MacroTile("Carbs", t.c, carbGoal, "g", Turmeric) }
                 item { MacroTile("Fat", t.f, fatGoal, "g", Clay) }
-                item { MacroTile("Fibre", t.fibre, 28, "g", Color(0xFF63B7C9), warnOver = false) }
+                item { MacroTile("Fibre", t.fibre, 28, "g", Color(0xFF63B7C9)) }
                 item { MacroTile("Sugar", t.sugar, 50, "g", Color(0xFFE0708A)) }
             }
         }

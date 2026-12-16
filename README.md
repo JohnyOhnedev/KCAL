@@ -4,7 +4,7 @@ A free, mobile-first calorie tracker built for Kerala food. No subscription, no 
 
 KCAL ships in two builds from one food database: a **native Android app** (Kotlin + Jetpack Compose, the current primary build) and the original **web/PWA app** — plus a legacy WebView APK kept for the web build's barcode lookup.
 
-> **Current version: v1.6.0** (versionCode 15, on `main`) · **Latest published release: [v1.5.4](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.5.4)** · **1,700 foods** · Android 7.0+ (minSdk 24) · iPhone/iPad via the installable web app
+> **Current version: v1.6.0** (versionCode 15, on `main`) · **Latest published release: [v1.6.0](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.6.0)** · **1,700 foods** · Android 7.0+ (minSdk 24) · iPhone/iPad via the installable web app
 
 ## What's new
 

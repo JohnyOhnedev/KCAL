@@ -1,0 +1,481 @@
+/// Shared visual primitives for the KCAL UI: typography, buttons, chips, fields,
+/// progress bars/rings (canvas), tiles and cards. Midjourney-inspired dark styling.
+namespace kcal
+
+pub const PI_F: f32 = 3.1415927
+
+pub fn tx(mut v: ui.View<Msg>, key: str, text: str, pt: f32, face: u8, color: ui.Color) {
+    let st = v.style(ui.Style { font: ui.Font.sized(pt, face), color: .Some(color) })
+    v.text_box(key, text, .Hug, .Hug, st)
+}
+
+/// Width-filling text that wraps inside its column.
+pub fn txw(mut v: ui.View<Msg>, key: str, text: str, pt: f32, face: u8, color: ui.Color) {
+    let st = v.style(ui.Style { font: ui.Font.sized(pt, face), color: .Some(color) })
+    v.text_box(key, text, .Fill, .Hug, st)
+}
+
+/// Width-filling text on a single line, vertically centered via Cap trim.
+pub fn txc(mut v: ui.View<Msg>, key: str, text: str, pt: f32, face: u8, color: ui.Color, align: ui.TextAlign) {
+    let st = v.style(ui.Style { font: ui.Font.aligned(pt, face, align), color: .Some(color), text_trim: ui.TextTrim.Cap })
+    v.text_box(key, text, .Fill, .Hug, st)
+}
+
+pub fn card_s(mut v: ui.View<Msg>, p: Pal, radius: f32, px: f32, py: f32) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(p.panel)
+        border: .Some(p.line)
+        border_w: 1.0
+        radius: radius
+        pad: ui.Insets.xy(px, py)
+    })
+}
+
+pub fn card2_s(mut v: ui.View<Msg>, p: Pal, radius: f32, px: f32, py: f32) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(p.panel2)
+        border: .Some(p.line)
+        border_w: 1.0
+        radius: radius
+        pad: ui.Insets.xy(px, py)
+    })
+}
+
+pub fn fld_s(mut v: ui.View<Msg>, p: Pal, radius: f32) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(p.panel)
+        hover_bg: .Some(p.panel)
+        pressed_bg: .Some(p.panel)
+        border_w: 1.0
+        border: .Some(p.line)
+        hover_border: .Some(p.line_hi)
+        pressed_border: .Some(p.accent)
+        radius: radius
+        color: .Some(p.text)
+        caret_ink: .Some(p.accent)
+        font: ui.Font.sized(14.0, ui.FACE_REGULAR)
+        pad: ui.Insets.xy(12.0, 0.0)
+    })
+}
+
+pub fn search_fld_s(mut v: ui.View<Msg>, p: Pal) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(p.panel)
+        hover_bg: .Some(p.panel)
+        pressed_bg: .Some(p.panel)
+        border_w: 1.0
+        border: .Some(p.line)
+        hover_border: .Some(p.line_hi)
+        pressed_border: .Some(p.accent)
+        radius: 999.0
+        color: .Some(p.text)
+        caret_ink: .Some(p.accent)
+        font: ui.Font.sized(15.0, ui.FACE_REGULAR)
+        pad: ui.Insets { left: 18.0, right: 18.0, top: 0.0, bottom: 0.0 }
+    })
+}
+
+pub fn btn_style(mut v: ui.View<Msg>, p: Pal, kind: u8, pt: f32) -> ui.StyleId {
+    let bg = p.accent
+    let hbg = ui.Color.mix_srgb(p.accent, p.text, 0.18)
+    let pbg = ui.Color.mix_srgb(p.accent, p.bg, 0.28)
+    let fg = p.on_accent
+    let hfg = p.on_accent
+    let bw: f32 = 0.0
+    let bc = p.accent
+    if kind == 1u8 {
+        bg = p.panel
+        hbg = p.panel2
+        pbg = p.line
+        fg = p.text
+        hfg = p.text
+        bw = 1.0
+        bc = p.line
+    } else if kind == 2u8 {
+        bg = p.panel2
+        hbg = ui.Color.mix_srgb(p.panel2, p.text, 0.10)
+        pbg = p.line
+        fg = p.text
+        hfg = p.text
+        bw = 1.0
+        bc = p.line
+    } else if kind == 3u8 {
+        bg = ui.Color.from_rgb(0xff8080u32, 0.0)
+        hbg = ui.Color.from_rgb(0xff8080u32, 0.14)
+        pbg = ui.Color.from_rgb(0xff8080u32, 0.22)
+        fg = p.bad
+        hfg = p.bad
+        bw = 1.0
+        bc = ui.Color.from_rgb(0xff8080u32, 0.25)
+    } else if kind == 4u8 {
+        bg = p.sel_bg
+        hbg = ui.Color.mix_srgb(p.sel_bg, p.accent, 0.18)
+        pbg = ui.Color.mix_srgb(p.sel_bg, p.bg, 0.18)
+        fg = p.sel_fg
+        hfg = p.sel_fg
+    }
+    v.style(ui.Style {
+        bg: .Some(bg)
+        hover_bg: .Some(hbg)
+        pressed_bg: .Some(pbg)
+        color: .Some(fg)
+        hover_color: .Some(hfg)
+        pressed_color: .Some(hfg)
+        border_w: bw
+        border: .Some(bc)
+        hover_border: .Some(bc)
+        pressed_border: .Some(bc)
+        font: ui.Font.aligned(pt, ui.FACE_SEMIBOLD, ui.TextAlign.Center)
+        radius: 999.0
+        pad: ui.Insets.xy(16.0, 10.0)
+        text_align: .Some(ui.TextAlign.Center)
+        text_trim: ui.TextTrim.Cap
+        animate: true
+    })
+}
+
+/// 0 primary, 1 ghost (panel+border), 2 dark, 3 danger, 4 inverted.
+pub fn btn(mut v: ui.View<Msg>, p: Pal, key: str, label: str, kind: u8, move msg: Msg) {
+    let st = btn_style(mut v, p, kind, 14.0)
+    v.button_styled(key, label, st, move msg)
+}
+
+pub fn btn_pt(mut v: ui.View<Msg>, p: Pal, key: str, label: str, kind: u8, pt: f32, move msg: Msg) {
+    let st = btn_style(mut v, p, kind, pt)
+    v.button_styled(key, label, st, move msg)
+}
+
+pub fn btn_box(mut v: ui.View<Msg>, p: Pal, key: str, label: str, w: f32, h: f32, kind: u8, pt: f32, move msg: Msg) {
+    let st = btn_style(mut v, p, kind, pt)
+    v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, st, move msg)
+}
+
+pub fn btn_fill(mut v: ui.View<Msg>, p: Pal, key: str, label: str, h: f32, kind: u8, move msg: Msg) {
+    let st = btn_style(mut v, p, kind, 14.5)
+    v.button_box(key, label, .Fill, .Fixed { pt: h }, st, move msg)
+}
+
+pub fn chip_style(mut v: ui.View<Msg>, p: Pal, active: bool, pt: f32) -> ui.StyleId {
+    let bg = p.panel
+    let hbg = p.panel2
+    let fg = p.muted
+    let hfg = p.text
+    let bw: f32 = 1.0
+    let bc = p.line
+    if active {
+        bg = p.sel_bg
+        hbg = p.sel_bg
+        fg = p.sel_fg
+        hfg = p.sel_fg
+        bw = 0.0
+        bc = p.sel_bg
+    }
+    v.style(ui.Style {
+        bg: .Some(bg)
+        hover_bg: .Some(hbg)
+        pressed_bg: .Some(hbg)
+        color: .Some(fg)
+        hover_color: .Some(hfg)
+        pressed_color: .Some(hfg)
+        border_w: bw
+        border: .Some(bc)
+        hover_border: .Some(if active { p.sel_bg } else { p.line_hi })
+        font: ui.Font.aligned(pt, ui.FACE_MEDIUM, ui.TextAlign.Center)
+        radius: 999.0
+        pad: ui.Insets.xy(14.0, 8.0)
+        text_align: .Some(ui.TextAlign.Center)
+        text_trim: ui.TextTrim.Cap
+        animate: true
+    })
+}
+
+pub fn chip(mut v: ui.View<Msg>, p: Pal, key: str, label: str, active: bool, move msg: Msg) {
+    let st = chip_style(mut v, p, active, 13.0)
+    v.button_styled(key, label, st, move msg)
+}
+
+pub fn chip_sm(mut v: ui.View<Msg>, p: Pal, key: str, label: str, active: bool, move msg: Msg) {
+    let st = chip_style(mut v, p, active, 12.0)
+    v.button_styled(key, label, st, move msg)
+}
+
+pub fn pill_s(mut v: ui.View<Msg>, p: Pal, bg: ui.Color, fg: ui.Color, pt: f32, px: f32, py: f32) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(bg)
+        radius: 999.0
+        pad: ui.Insets.xy(px, py)
+        font: ui.Font.aligned(pt, ui.FACE_SEMIBOLD, ui.TextAlign.Center)
+        color: .Some(fg)
+        text_trim: ui.TextTrim.Cap
+        text_align: .Some(ui.TextAlign.Center)
+    })
+}
+
+pub fn txt_st(mut v: ui.View<Msg>, pt: f32, face: u8, color: ui.Color, align: ui.TextAlign) -> ui.StyleId {
+    v.style(ui.Style { font: ui.Font.aligned(pt, face, align), color: .Some(color), text_align: .Some(align) })
+}
+
+pub fn stxt(mut v: ui.View<Msg>, pt: f32, face: u8, color: ui.Color) -> ui.StyleId {
+    v.style(ui.Style { font: ui.Font.sized(pt, face), color: .Some(color) })
+}
+
+pub fn hline(mut v: ui.View<Msg>, p: Pal, key: str) {
+    let st = v.style(ui.Style { bg: .Some(p.line) })
+    v.rect(key, ui.Box { style: st, w: .Fill, h: .Fixed { pt: 1.0 } })
+}
+
+pub fn dot_c(mut v: ui.View<Msg>, color: ui.Color, size: f32) {
+    let st = v.style(ui.Style { bg: .Some(color), corners: .Circle })
+    v.spacer_styled("d", .Fixed { pt: size }, .Fixed { pt: size }, st)
+}
+
+/// Horizontal rounded progress bar drawn on a canvas.
+pub fn bar_c(mut v: ui.View<Msg>, key: str, w: f32, pct: f32, color: ui.Color, track: ui.Color, h: f32) {
+    let ww: f32 = if w < 6.0 { 6.0 } else { w }
+    let hh: f32 = if h < 2.0 { 2.0 } else { h }
+    v.canvas_static(key, ui.Size { w: ww, h: hh }, |mut c| {
+        let half = hh * 0.5
+        let y = hh * 0.5
+        let a = ui.canvas.Pt.new(half, y)
+        let b = ui.canvas.Pt.new(ww - half, y)
+        let st_track = ui.canvas.StrokeStyle { width: hh, ink: track, caps: ui.CAP_ROUND }
+        ui.canvas.Ctx.line(mut c, a, b, st_track)
+        let t = ui.clamp01(pct)
+        if t > 0.005 {
+            let ex = half + (ww - hh) * t
+            let st_ink = ui.canvas.StrokeStyle { width: hh, ink: color, caps: ui.CAP_ROUND }
+            ui.canvas.Ctx.line(mut c, a, ui.canvas.Pt.new(ex, y), st_ink)
+        }
+    })
+}
+
+/// Full circular progress ring drawn on a canvas.
+pub fn ring_c(mut v: ui.View<Msg>, key: str, size: f32, thick: f32, level: f32, color: ui.Color, track: ui.Color) {
+    v.canvas_static(key, ui.Size { w: size, h: size }, |mut c| {
+        let ctr = ui.canvas.Pt.new(size * 0.5, size * 0.5)
+        let r = (size - thick) * 0.5 - 1.5
+        let a0: f32 = -1.5707963
+        let a1: f32 = 4.712389
+        let st_track = ui.canvas.StrokeStyle { width: thick, ink: track, caps: ui.CAP_ROUND }
+        ui.canvas.Ctx.arc(mut c, ctr, r, a0, a1, st_track)
+        let t = ui.clamp01(level)
+        if t > 0.004 {
+            let st_ink = ui.canvas.StrokeStyle { width: thick, ink: color, caps: ui.CAP_ROUND }
+            ui.canvas.Ctx.arc(mut c, ctr, r, a0, a0 + (a1 - a0) * t, st_ink)
+        }
+    })
+}
+
+/// Animated indeterminate ring (slow breathing accent arc) for active states.
+pub fn spin_ring_c(mut v: ui.View<Msg>, key: str, size: f32, thick: f32, color: ui.Color, track: ui.Color) {
+    v.canvas(key, ui.Size { w: size, h: size }, |mut c, time| {
+        let ctr = ui.canvas.Pt.new(size * 0.5, size * 0.5)
+        let r = (size - thick) * 0.5 - 1.5
+        let st_track = ui.canvas.StrokeStyle { width: thick, ink: track, caps: ui.CAP_ROUND }
+        ui.canvas.Ctx.arc(mut c, ctr, r, 0.0, 6.2831853, st_track)
+        let t: f32 = time.seconds().to_f32()
+        let start: f32 = -1.5707963 + t * 1.6
+        let st_ink = ui.canvas.StrokeStyle { width: thick, ink: color, caps: ui.CAP_ROUND }
+        ui.canvas.Ctx.arc(mut c, ctr, r, start, start + 1.9, st_ink)
+    })
+}
+
+pub fn tile_st(mut v: ui.View<Msg>, tone: u8, radius: f32) -> ui.StyleId {
+    v.style(ui.Style {
+        gradient: .Some(ui.Gradient {
+            from: ui.Color.from_rgb(tone_bg_a(tone), 1.0)
+            to: ui.Color.from_rgb(tone_bg_b(tone), 1.0)
+            vertical: true
+        })
+        radius: radius
+        clip_children: true
+    })
+}
+
+pub fn tile_glyph_color(tone: u8) -> ui.Color {
+    ui.Color.from_rgb(tone_fg(tone), 1.0)
+}
+
+/// Small rounded gradient tile with a centered glyph (used for entries & lists).
+pub fn glyph_tile(mut v: ui.View<Msg>, key: str, glyph: str, tone: u8, size: f32, radius: f32, pt: f32) {
+    let st = tile_st(mut v, tone, radius)
+    let gst = v.style(ui.Style {
+        font: ui.Font.aligned(pt, ui.FACE_SEMIBOLD, ui.TextAlign.Center)
+        color: .Some(tile_glyph_color(tone))
+        text_align: .Some(ui.TextAlign.Center)
+        text_trim: ui.TextTrim.Cap
+    })
+    v.stack(key, ui.Box { style: st, w: .Fixed { pt: size }, h: .Fixed { pt: size } }, |mut v| {
+        let g = if glyph.len() > 0u64 { glyph.clone() } else { "?".clone() }
+        v.text_box("g", g, .Fill, .Fill, gst)
+    })
+}
+
+pub fn greeting(mut a: App) -> str {
+    let h = a.hour
+    let word = if h >= 5i64 && h < 12i64 {
+        "സുപ്രഭാതം"
+    } else if h >= 12i64 && h < 17i64 {
+        "ഉച്ചവന്ദനം"
+    } else if h >= 17i64 && h < 21i64 {
+        "ശുഭ സന്ധ്യ"
+    } else {
+        "രാത്രി വന്ദനം"
+    }
+    let nm = std.text.trim(a.state.name)
+    if nm.len() > 0u64 {
+        "${word}, ${first_word(nm)}"
+    } else {
+        word.clone()
+    }
+}
+
+pub fn greet_en(a: App) -> str {
+    let h = a.hour
+    if h >= 5i64 && h < 12i64 {
+        "Good morning"
+    } else if h >= 12i64 && h < 17i64 {
+        "Good afternoon"
+    } else if h >= 17i64 && h < 21i64 {
+        "Good evening"
+    } else {
+        "Good night"
+    }
+}
+
+/// The Midjourney-style prompt-bar search input.
+pub fn search_bar(mut v: ui.View<Msg>, p: Pal, key: str, placeholder: str, value: str, send: |move str| -> Msg) {
+    let fld = search_fld_s(mut v, p)
+    let spec = ui.FieldSpec { w: .Fill, h: .Fixed { pt: 48.0 }, style: fld }
+    v.field(key, placeholder, value, spec, send)
+}
+
+/// Word-wraps text into short lines for the web host (whose text shaper does not
+/// wrap paragraphs on its own, causing Canvas 2D to squash long single runs).
+pub fn wrapped_lines(text: str, max_chars: u64) -> Vec<str> {
+    let lines: Vec<str> = []
+    let line: str = std.text.with_capacity(96u64)
+    let from: u64 = 0u64
+    let lim: u64 = if max_chars < 16u64 { 16u64 } else { max_chars }
+    let pos: u64 = 0u64
+    while pos < text.len() {
+        let hit: Option<u64> = std.text.find_byte_from(text, pos, |b| b == 32u8)
+        let end: u64 = if hit is .Some(p) { p } else { text.len() }
+        let word: str = text[pos..end]
+        if line.len() > 0u64 && line.len() + 1u64 + word.len() > lim {
+            lines.push(line.clone())
+            line.clear()
+        }
+        if line.len() > 0u64 { line.push(" ") }
+        line.push(word)
+        if hit is .Some(p) { pos = p + 1u64 } else { pos = text.len() }
+    }
+    if line.len() > 0u64 { lines.push(line.clone()) }
+    lines
+}
+
+/// Wrapped paragraph made of individual short text rows.
+pub fn para(mut v: ui.View<Msg>, key: str, text: str, pt: f32, face: u8, color: ui.Color, avail: f32) {
+    let max_chars: u64 = clamp_u(((avail / (pt * 0.58)).floor()).to_u64(), 20u64, 84u64)
+    let lines: Vec<str> = wrapped_lines(text, max_chars)
+    v.col(key, ui.Box { w: .Fill, h: .Hug, gap: 3.0 }, |mut v| {
+        for i in 0..lines.len() {
+            txw(mut v, "l${i}", lines[i].clone(), pt, face, color)
+        }
+    })
+}
+
+/// Width-filling, centre-aligned wrapped text.
+pub fn txwc(mut v: ui.View<Msg>, key: str, text: str, pt: f32, face: u8, color: ui.Color) {
+    let st = v.style(ui.Style { font: ui.Font.aligned(pt, face, ui.TextAlign.Center), color: .Some(color), text_align: .Some(ui.TextAlign.Center) })
+    v.text_box(key, text, .Fill, .Hug, st)
+}
+
+/// "24 Dec" short label from an ISO date.
+pub fn short_date(d: str) -> str {
+    "${month_short(date_month(d))} ${date_day(d)}"
+}
+
+/// Greedy row wrapping for pill labels using measured text widths.
+pub fn wrap_rows(mut v: ui.View<Msg>, labels: Vec<str>, pt: f32, avail: f32) -> Vec<Vec<str>> {
+    let rows: Vec<Vec<str>> = []
+    let cur: Vec<str> = []
+    let cur_w: f32 = 0.0
+    let lim: f32 = if avail < 80.0 { 80.0 } else { avail }
+    for i in 0..labels.len() {
+        let label = labels[i].clone()
+        let tw = v.measure_text(label.clone(), ui.Font.sized(pt, ui.FACE_MEDIUM))
+        let bw = tw + 28.0
+        if cur.len() > 0u64 && cur_w + 8.0 + bw > lim {
+            rows.push(cur.clone())
+            cur.clear()
+            cur_w = 0.0
+        }
+        if cur.len() > 0u64 { cur_w += 8.0 }
+        cur.push(label)
+        cur_w += bw
+    }
+    if cur.len() > 0u64 { rows.push(cur.clone()) }
+    rows
+}
+
+/// Style for the compact action buttons on the Today screen.
+pub fn quick_s(mut v: ui.View<Msg>, p: Pal) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(p.panel)
+        hover_bg: .Some(p.panel2)
+        pressed_bg: .Some(p.line)
+        border_w: 1.0
+        border: .Some(p.line)
+        hover_border: .Some(p.line_hi)
+        pressed_border: .Some(p.accent)
+        color: .Some(p.text)
+        hover_color: .Some(p.text)
+        pressed_color: .Some(p.text)
+        font: ui.Font.aligned(13.0, ui.FACE_MEDIUM, ui.TextAlign.Center)
+        text_align: .Some(ui.TextAlign.Center)
+        text_trim: ui.TextTrim.Cap
+        radius: 14.0
+        pad: ui.Insets.xy(10.0, 0.0)
+        animate: true
+    })
+}
+
+/// Stepper row used on profile goal cards: [- ] value [+].
+pub fn stepper(mut v: ui.View<Msg>, p: Pal, key: str, value: str, value_w: f32, move minus: Msg, move plus: Msg) {
+    v.row("${key}-r", ui.Box { w: .Hug, h: .Hug, gap: 6.0, align: .Center }, |mut v| {
+        btn_box(mut v, p, "${key}-m", "−", 34.0, 34.0, 2, 16.0, move minus)
+        let vst = pill_s(mut v, p, p.panel2, p.text, 14.0, 8.0, 7.0)
+        v.text_box("${key}-v", value, .Fixed { pt: value_w }, .Fixed { pt: 34.0 }, vst)
+        btn_box(mut v, p, "${key}-p", "+", 34.0, 34.0, 2, 16.0, move plus)
+    })
+}
+
+/// Small label + big value + caption tile.
+pub fn stat_tile(mut v: ui.View<Msg>, p: Pal, key: str, w: f32, big: str, label: str, sub: str, accent: ui.Color) {
+    let st = card2_s(mut v, p, 16.0, 16.0, 14.0)
+    v.col(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Hug, min_h: 96.0, gap: 3.0 }, |mut v| {
+        tx(mut v, "label", label, 11.0, ui.FACE_MEDIUM, p.muted)
+        tx(mut v, "big", big, 24.0, ui.FACE_BOLD, accent)
+        tx(mut v, "sub", sub, 11.5, ui.FACE_REGULAR, p.faint)
+    })
+}
+
+/// Thin divider inside a column.
+pub fn divider(mut v: ui.View<Msg>, p: Pal, key: str) {
+    let st = v.style(ui.Style { bg: .Some(p.line) })
+    v.rect(key, ui.Box { style: st, w: .Fill, h: .Fixed { pt: 1.0 } })
+}
+
+/// A small tonal pill style (non-interactive).
+pub fn soft_pill(mut v: ui.View<Msg>, p: Pal, tint: ui.Color, fg: ui.Color, pt: f32) -> ui.StyleId {
+    let bg = ui.Color.mix_srgb(p.panel2, tint, 0.22)
+    v.style(ui.Style {
+        bg: .Some(bg)
+        radius: 999.0
+        pad: ui.Insets.xy(11.0, 5.0)
+        font: ui.Font.sized(pt, ui.FACE_SEMIBOLD)
+        color: .Some(fg)
+        text_trim: ui.TextTrim.Cap
+    })
+}

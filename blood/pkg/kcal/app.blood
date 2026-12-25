@@ -1,0 +1,1099 @@
+/// KCAL application state, messages and update loop.
+namespace kcal
+
+pub struct App {
+    pub state: State = State {}
+    pub foods: Vec<Food> = []
+    pub booted: bool = false
+    pub now_ms: f64 = 0.0
+    pub now_ns: u64 = 0u64
+    pub hour: i64 = 12
+    pub date: str = "2026-01-01"
+    pub view: u64 = 0u64
+    pub reduced: bool = false
+    pub is_standalone: bool = false
+    pub is_ios: bool = false
+    pub is_android: bool = false
+
+    pub toast_text: str = ""
+    pub toast_until: f64 = 0.0
+
+    // Foods browser
+    pub query: str = ""
+    pub active_cat: str = "All"
+    pub sort_mode: u64 = 0u64
+    pub food_page: u64 = 1u64
+
+    // Food detail sheet
+    pub sheet_open: bool = false
+    pub sheet_food: str = ""
+    pub sheet_qty: f64 = 1.0
+    pub sheet_meal: str = "Lunch"
+    pub sheet_grams: str = ""
+    pub sheet_serving_grams: f64 = 0.0
+
+    // Custom food editor
+    pub custom_open: bool = false
+    pub custom_edit_id: str = ""
+    pub custom_name: str = ""
+    pub custom_serving: str = ""
+    pub custom_grams: str = ""
+    pub custom_kcal: str = ""
+    pub custom_p: str = ""
+    pub custom_c: str = ""
+    pub custom_f: str = ""
+    pub custom_fibre: str = ""
+    pub custom_sugar: str = ""
+    pub custom_sodium: str = ""
+    pub custom_cat: str = "Lunch"
+
+    // Sleep editor
+    pub sleep_open: bool = false
+    pub sleep_bed_h: i64 = 22
+    pub sleep_bed_m: i64 = 30
+    pub sleep_wake_h: i64 = 6
+    pub sleep_wake_m: i64 = 30
+    pub sleep_quality: u64 = 3u64
+
+    // Barcode lookup
+    pub barcode_open: bool = false
+    pub barcode_code: str = ""
+    pub barcode_status: str = ""
+
+    // Profile drafts
+    pub name_draft: str = ""
+    pub body_age: str = "24"
+    pub body_height: str = "175"
+    pub body_weight: str = "70"
+    pub body_target: str = "70"
+
+    // Backup import
+    pub import_pending: bool = false
+    pub import_deadline: f64 = 0.0001
+
+    // Network requests (update check / barcode)
+    pub http_mode: u64 = 0u64
+    pub http_deadline: f64 = 0.0
+    pub update_status: str = ""
+    pub update_latest: str = ""
+    pub update_note: str = ""
+    pub update_url: str = ""
+    pub update_available: bool = false
+
+    // Deferred host effects (performed at the frame boundary with Host capability).
+    pub want_persist: bool = false
+    pub want_vibrate: i32 = 0
+    pub want_download: bool = false
+    pub download_name: str = ""
+    pub download_data: str = ""
+    pub want_share: bool = false
+    pub share_payload: str = ""
+    pub want_pick: bool = false
+    pub want_install: bool = false
+    pub want_open_url: str = ""
+    pub want_http: bool = false
+    pub http_req_url: str = ""
+    pub http_req_mode: u64 = 0u64
+    pub http_req_timeout: f64 = 15000.0
+}
+
+pub enum Msg {
+    Boot
+    Tick
+    Go { view: u64 }
+
+    SetQuery { value: str }
+    SetCat { cat: str }
+    SetSort { mode: u64 }
+    ShowMore
+    OpenSheet { id: str }
+    CloseSheet
+    SetSheetQty { qty: f64 }
+    SetSheetGrams { value: str }
+    SetSheetMeal { meal: str }
+    ToggleFav { id: str }
+    AddFromSheet
+    DeleteEntry { date: str, index: u64 }
+
+    AddWater { delta: i64 }
+    RepeatLast
+    CopyYesterday
+    ToggleFast
+    SetFastGoal { hours: f64 }
+    OpenSleep
+    CloseSleep
+    SleepStep { field: u64, delta: i64 }
+    SleepQuality { q: u64 }
+    SaveSleep
+
+    OpenCustom
+    EditCustom { id: str }
+    CloseCustom
+    CustomName { value: str }
+    CustomServing { value: str }
+    CustomGrams { value: str }
+    CustomKcal { value: str }
+    CustomP { value: str }
+    CustomC { value: str }
+    CustomF { value: str }
+    CustomFibre { value: str }
+    CustomSugar { value: str }
+    CustomSodium { value: str }
+    CustomCatStep { delta: i64 }
+    SaveCustom
+    DeleteCustom { id: str }
+
+    StepGoal { which: u64, delta: i64 }
+    SetName { value: str }
+    SetTheme { theme: str }
+    SetSex { sex: str }
+    SetBodyGoal { goal: str }
+    SetBodyField { field: u64, value: str }
+    SetActivity { value: str }
+    SetPace { value: str }
+    ApplyPlan
+    LogWeight
+    ResetToday
+    ExportBackup
+    ImportBackup
+    ShareSummary
+    CheckUpdate
+    InstallApp
+    OpenRelease
+
+    OpenBarcode
+    CloseBarcode
+    BarcodeCode { value: str }
+    LookupBarcode
+}
+
+fn toast(mut a: App, text: str) {
+    a.toast_text = text.clone()
+    a.toast_until = a.now_ms + 2400.0
+}
+
+fn set_body_drafts(mut a: App) {
+    a.body_age = fmt_trim(a.state.body.age, 0u8)
+    a.body_height = fmt_trim(a.state.body.height, 0u8)
+    a.body_weight = fmt_trim(a.state.body.weight, 1u8)
+    a.body_target = fmt_trim(a.state.body.target_weight, 1u8)
+}
+
+/// Called from the frame loop (with Host capability) after loading state.
+pub fn sync_profile_drafts(mut a: App) {
+    a.name_draft = a.state.name.clone()
+    set_body_drafts(mut a)
+}
+
+pub fn persist(a: App) needs { Host } {
+    let _ = save_state(a.state)
+}
+
+fn open_custom_draft(mut a: App, id: str) {
+    a.custom_edit_id = ""
+    a.custom_name = ""
+    a.custom_serving = ""
+    a.custom_grams = ""
+    a.custom_kcal = ""
+    a.custom_p = ""
+    a.custom_c = ""
+    a.custom_f = ""
+    a.custom_fibre = ""
+    a.custom_sugar = ""
+    a.custom_sodium = ""
+    a.custom_cat = "Lunch"
+    if id.len() > 0u64 {
+        if custom_index_by_id(a.state, id) is .Some(ci) {
+            let f = a.state.custom[ci]
+            a.custom_edit_id = f.id.clone()
+            a.custom_name = f.name.clone()
+            a.custom_serving = strip_serving_grams(f.serving)
+            let g = if f.grams > 0.0 { f.grams } else { serving_grams_of(f) }
+            a.custom_grams = if g > 0.0 { fmt_trim(g, 0u8) } else { "" }
+            a.custom_kcal = fmt_trim(f.kcal, 0u8)
+            a.custom_p = if f.p > 0.0 { fmt_trim(f.p, 1u8) } else { "" }
+            a.custom_c = if f.c > 0.0 { fmt_trim(f.c, 1u8) } else { "" }
+            a.custom_f = if f.f > 0.0 { fmt_trim(f.f, 1u8) } else { "" }
+            a.custom_fibre = if f.fibre > 0.0 { fmt_trim(f.fibre, 1u8) } else { "" }
+            a.custom_sugar = if f.sugar > 0.0 { fmt_trim(f.sugar, 1u8) } else { "" }
+            a.custom_sodium = if f.sodium > 0.0 { fmt_trim(f.sodium, 0u8) } else { "" }
+            a.custom_cat = if f.cat.len() > 0u64 { f.cat.clone() } else { "Lunch".clone() }
+        }
+    }
+    a.custom_open = true
+}
+
+fn close_layers(mut a: App) {
+    a.sheet_open = false
+    a.custom_open = false
+    a.sleep_open = false
+    a.barcode_open = false
+}
+
+fn open_sleep_draft(mut a: App) {
+    a.sleep_bed_h = 22
+    a.sleep_bed_m = 30
+    a.sleep_wake_h = 6
+    a.sleep_wake_m = 30
+    a.sleep_quality = 3u64
+    if sleep_get(a.state, a.date) is .Some(rec) {
+        let bm = clock_min(rec.bed)
+        let wm = clock_min(rec.wake)
+        a.sleep_bed_h = (bm / 60i64) % 24i64
+        a.sleep_bed_m = bm % 60i64
+        a.sleep_wake_h = (wm / 60i64) % 24i64
+        a.sleep_wake_m = wm % 60i64
+        a.sleep_quality = rec.quality
+    }
+    a.sleep_open = true
+}
+
+fn cat_label_allowed(cat: str) -> bool {
+    cat != "All" && cat != "Mine" && cat != "Favourites"
+}
+
+fn custom_cat_step(cur: str, delta: i64) -> str {
+    let list: Vec<str> = []
+    for i in 0..CATS.len() {
+        let c = CATS[i]
+        if cat_label_allowed(c) { list.push(c.clone()) }
+    }
+    if list.len() == 0u64 { return "Lunch" }
+    let n = list.len().to_i64()
+    let mut_idx: i64 = 0i64
+    for i in 0..list.len() {
+        if list[i] == cur { mut_idx = i.to_i64() }
+    }
+    mut_idx = (mut_idx + delta) % n
+    if mut_idx < 0i64 { mut_idx += n }
+    list[mut_idx.to_u64()].clone()
+}
+
+fn serving_has_unit(s: str) -> bool {
+    let n = s.len()
+    for i in 0..n {
+        let b = std.text.byte(s, i)
+        if b >= 48u8 && b <= 57u8 {
+            let j = i + 1u64
+            while j < n && std.text.byte(s, j) == 32u8 { j += 1u64 }
+            if j < n {
+                let c = std.text.byte(s, j)
+                if c == 103u8 || c == 71u8 || c == 109u8 || c == 77u8 { return true }
+            }
+        }
+    }
+    false
+}
+
+fn find_last(s: str, needle: str) -> Option<u64> {
+    let n = s.len()
+    let m = needle.len()
+    if m == 0u64 || m > n { return .None }
+    let best: Option<u64> = .None
+    for i in 0..(n - m + 1u64) {
+        let ok = true
+        for j in 0..m {
+            if std.text.byte(s, i + j) != std.text.byte(needle, j) { ok = false; break }
+        }
+        if ok { best = .Some(i) }
+    }
+    best
+}
+
+fn substr(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+fn strip_serving_grams(s: str) -> str {
+    // Remove a trailing " · <n> g" style suffix added when saving custom foods.
+    let sep = " · "
+    let cut = find_last(s, sep)
+    if cut is .Some(at) {
+        let tail = substr(s, at + sep.len(), s.len())
+        let t = std.text.trim(tail)
+        if t.len() > 0u64 {
+            let last = std.text.byte(t, t.len() - 1u64)
+            if last == 103u8 || last == 71u8 || last == 108u8 || last == 76u8 {
+                return std.text.trim(substr(s, 0u64, at))
+            }
+        }
+    }
+    s.clone()
+}
+
+fn clamp_u(v: u64, lo: u64, hi: u64) -> u64 {
+    if v < lo { lo } else if v > hi { hi } else { v }
+}
+
+fn parse_doc(text: str) -> Option<std.json.Doc> {
+    try { .Some(std.json.Doc.parse(text)?) } catch { e => .None }
+}
+
+pub fn on(mut s: App, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move msg {
+        .Boot => {
+            if !s.booted {
+                s.booted = true
+                if s.state.name.len() > 0u64 || s.name_draft.len() == 0u64 { s.name_draft = s.state.name.clone() }
+                set_body_drafts(mut s)
+                cmds.after(std.time.millis(500), Msg.Tick)
+            }
+        }
+        .Tick => {
+            if s.toast_until > 0.0 && s.now_ms >= s.toast_until {
+                s.toast_text = ""
+                s.toast_until = 0.0
+            }
+            cmds.after(std.time.millis(500), Msg.Tick)
+        }
+        .Go { view } => {
+            s.view = view
+            close_layers(mut s)
+        }
+
+        // ---- Foods ------------------------------------------------------------
+        .SetQuery { value } => {
+            s.query = value
+            s.food_page = 1u64
+        }
+        .SetCat { cat } => {
+            s.active_cat = cat
+            s.food_page = 1u64
+        }
+        .SetSort { mode } => { s.sort_mode = mode }
+        .ShowMore => { s.food_page += 1u64 }
+        .OpenSheet { id } => {
+            if find_food_index(s.state, s.foods, id) is .Some(idx) {
+                let f = food_at_index(s.state, s.foods, idx)
+                s.sheet_food = f.id.clone()
+                s.sheet_qty = 1.0
+                s.sheet_grams = ""
+                s.sheet_serving_grams = serving_grams_of(f)
+                s.sheet_meal = MEALS[meal_suggestion(f.cat)].clone()
+                s.sheet_open = true
+                s.custom_open = false
+            }
+        }
+        .CloseSheet => { s.sheet_open = false }
+        .SetSheetQty { qty } => {
+            s.sheet_qty = qty
+            s.sheet_grams = ""
+        }
+        .SetSheetGrams { value } => { s.sheet_grams = value }
+        .SetSheetMeal { meal } => { s.sheet_meal = meal }
+        .ToggleFav { id } => {
+            let on = fav_toggle(mut s.state, id)
+            if on {
+                toast(mut s, "Added to ★ Favourites")
+            } else {
+                toast(mut s, "Removed from favourites")
+            }
+            s.want_persist = true
+        }
+        .AddFromSheet => {
+            if find_food_index(s.state, s.foods, s.sheet_food) is .Some(idx) {
+                let f = food_at_index(s.state, s.foods, idx)
+                let g = parse_f64(s.sheet_grams)
+                let weighed = g > 0.0
+                let qty = if weighed && s.sheet_serving_grams > 0.0 {
+                    g / s.sheet_serving_grams
+                } else if weighed {
+                    1.0
+                } else {
+                    s.sheet_qty
+                }
+                let serving = if weighed { "".clone() } else { f.serving.clone() }
+                let e = entry_from_food(f, s.sheet_meal, qty, serving)
+                if weighed {
+                    let gs = fmt_trim(g.round(), 0u8)
+                    let sv: str = ""
+                    sv.push(gs)
+                    sv.push(" g weighed")
+                    e.serving = sv
+                }
+                add_entry(mut s.state, s.date, e)
+                let kcal_total = f.kcal * qty
+                let t: str = ""
+                t.push("Added ")
+                t.push(f.name)
+                t.push(" · ")
+                t.push(fmt(kcal_total.round()))
+                t.push(" kcal")
+                toast(mut s, t)
+                s.want_persist = true
+                s.want_vibrate = 12i32
+                s.sheet_open = false
+                s.view = 0u64
+            }
+        }
+        .DeleteEntry { date, index } => {
+            let list = entries_on(s.state, date)
+            if index < list.len() {
+                let name = list[index].name.clone()
+                remove_entry_at(mut s.state, date, index)
+                let t: str = ""
+                t.push("Removed ")
+                t.push(name)
+                toast(mut s, t)
+                s.want_persist = true
+            }
+        }
+
+        // ---- Today ------------------------------------------------------------
+        .AddWater { delta } => {
+            let cur = water_get(s.state, s.date)
+            let next = cur + delta.to_f64()
+            let goal = s.state.water_goal
+            water_set(mut s.state, s.date, next)
+            if delta > 0i64 && cur < goal && next >= goal {
+                toast(mut s, "Water goal reached — നല്ലത്!")
+            }
+            s.want_persist = true
+        }
+        .RepeatLast => {
+            if last_log_entry(s.state, s.date) is .Some(e) {
+                let copy = e
+                let name = copy.name.clone()
+                add_entry(mut s.state, s.date, copy)
+                let t: str = ""
+                t.push("Repeated ")
+                t.push(name)
+                toast(mut s, t)
+                s.want_persist = true
+            }
+        }
+        .CopyYesterday => {
+            let yd = date_add(s.date, -1i64)
+            let list = entries_on(s.state, yd)
+            if list.len() > 0u64 {
+                for i in 0..list.len() {
+                    let e = list[i]
+                    add_entry(mut s.state, s.date, e)
+                }
+                let t: str = "Copied "
+                t.push(fmt_i(list.len().to_i64()))
+                t.push(" item(s) from yesterday")
+                toast(mut s, t)
+                s.want_persist = true
+            }
+        }
+        .ToggleFast => {
+            if s.state.fast.active {
+                end_fast(mut s.state, s.now_ms)
+                let hrs = if s.state.fast_log.len() > 0u64 { s.state.fast_log[0u64].hours } else { 0.0 }
+                let t: str = "Fast logged: "
+                t.push(fmt_trim(hrs, 2u8))
+                t.push(" hours")
+                toast(mut s, t)
+            } else {
+                start_fast(mut s.state, s.now_ms)
+                let t: str = "Fast started — "
+                t.push(fmt_trim(s.state.fast_goal_h, 0u8))
+                t.push("h goal. You’ve got this.")
+                toast(mut s, t)
+            }
+            s.want_persist = true
+        }
+        .SetFastGoal { hours } => {
+            s.state.fast_goal_h = clamp_f(hours, 1.0, 48.0)
+            if s.state.fast.active {
+                s.state.fast.goal_h = s.state.fast_goal_h
+            }
+            s.want_persist = true
+        }
+        .OpenSleep => {
+            open_sleep_draft(mut s)
+            s.sleep_open = true
+            s.sheet_open = false
+            s.custom_open = false
+        }
+        .CloseSleep => { s.sleep_open = false }
+        .SleepStep { field, delta } => {
+            if field == 0u64 {
+                s.sleep_bed_h = (s.sleep_bed_h + delta) % 24i64
+                if s.sleep_bed_h < 0i64 { s.sleep_bed_h += 24i64 }
+            } else if field == 1u64 {
+                s.sleep_bed_m = (s.sleep_bed_m + delta * 5i64) % 60i64
+                if s.sleep_bed_m < 0i64 { s.sleep_bed_m += 60i64 }
+            } else if field == 2u64 {
+                s.sleep_wake_h = (s.sleep_wake_h + delta) % 24i64
+                if s.sleep_wake_h < 0i64 { s.sleep_wake_h += 24i64 }
+            } else {
+                s.sleep_wake_m = (s.sleep_wake_m + delta * 5i64) % 60i64
+                if s.sleep_wake_m < 0i64 { s.sleep_wake_m += 60i64 }
+            }
+        }
+        .SleepQuality { q } => { s.sleep_quality = clamp_u(q, 1u64, 5u64) }
+        .SaveSleep => {
+            let bed: str = ""
+            bed.push(pad2(s.sleep_bed_h))
+            bed.push(":")
+            bed.push(pad2(s.sleep_bed_m))
+            let wake: str = ""
+            wake.push(pad2(s.sleep_wake_h))
+            wake.push(":")
+            wake.push(pad2(s.sleep_wake_m))
+            sleep_set(mut s.state, s.date, bed, wake, s.sleep_quality)
+            let mins = sleep_minutes(bed, wake)
+            let t: str = "Sleep saved — "
+            t.push(fmt_dur(mins))
+            toast(mut s, t)
+            s.want_persist = true
+            s.sleep_open = false
+        }
+
+        // ---- Custom foods -----------------------------------------------------
+        .OpenCustom => {
+            open_custom_draft(mut s, "")
+            s.sheet_open = false
+            s.sleep_open = false
+            s.want_vibrate = 8i32
+        }
+        .EditCustom { id } => {
+            open_custom_draft(mut s, id)
+            s.sheet_open = false
+        }
+        .CloseCustom => { s.custom_open = false }
+        .CustomName { value } => { s.custom_name = value }
+        .CustomServing { value } => { s.custom_serving = value }
+        .CustomGrams { value } => { s.custom_grams = value }
+        .CustomKcal { value } => { s.custom_kcal = value }
+        .CustomP { value } => { s.custom_p = value }
+        .CustomC { value } => { s.custom_c = value }
+        .CustomF { value } => { s.custom_f = value }
+        .CustomFibre { value } => { s.custom_fibre = value }
+        .CustomSugar { value } => { s.custom_sugar = value }
+        .CustomSodium { value } => { s.custom_sodium = value }
+        .CustomCatStep { delta } => { s.custom_cat = custom_cat_step(s.custom_cat, delta) }
+        .SaveCustom => {
+            let name = std.text.trim(s.custom_name)
+            let kcal_v = parse_f64(s.custom_kcal)
+            if name.len() == 0u64 || kcal_v <= 0.0 {
+                toast(mut s, "Give it a name and calories")
+            } else {
+                let grams = parse_f64(s.custom_grams)
+                let mut_serving = std.text.trim(s.custom_serving)
+                if mut_serving.len() == 0u64 { mut_serving = "1 serving".clone() }
+                if grams > 0.0 && !serving_has_unit(mut_serving) {
+                    let built: str = mut_serving.clone()
+                    built.push(" · ")
+                    built.push(fmt_trim(grams.round(), 0u8))
+                    built.push(" g")
+                    mut_serving = built
+                }
+                let cat = if s.custom_cat.len() > 0u64 { s.custom_cat.clone() } else { "Lunch".clone() }
+                let desc: str = "Your own food, saved on this phone. KCAL never locks your meals behind a paywall."
+                let edit_idx: i64 = if s.custom_edit_id.len() > 0u64 {
+                    if custom_index_by_id(s.state, s.custom_edit_id) is .Some(ci) { ci.to_i64() } else { -1i64 }
+                } else { -1i64 }
+                let id: str = if edit_idx >= 0i64 {
+                    s.custom_edit_id.clone()
+                } else {
+                    let sid: str = "custom-"
+                    std.text.push_i64(mut sid, s.now_ms.to_i64())
+                    sid
+                }
+                let tone: u8 = if edit_idx >= 0i64 && edit_idx.to_u64() < s.state.custom.len() {
+                    s.state.custom[edit_idx.to_u64()].tone
+                } else {
+                    (s.state.custom.len() % 6u64).to_u8()
+                }
+                let f = Food {
+                    id: id
+                    name: name.clone()
+                    cat: cat
+                    serving: mut_serving
+                    grams: grams
+                    kcal: kcal_v
+                    p: parse_f64(s.custom_p)
+                    c: parse_f64(s.custom_c)
+                    f: parse_f64(s.custom_f)
+                    fibre: parse_f64(s.custom_fibre)
+                    sugar: parse_f64(s.custom_sugar)
+                    sodium: parse_f64(s.custom_sodium)
+                    tone: tone
+                    desc: desc
+                    custom: true
+                }
+                save_custom(mut s.state, f, edit_idx)
+                s.active_cat = "Mine".clone()
+                s.query = ""
+                s.food_page = 1u64
+                toast(mut s, "Saved — find it under “Mine”")
+                s.want_persist = true
+                s.custom_open = false
+            }
+        }
+        .DeleteCustom { id } => {
+            let name: str = ""
+            if custom_index_by_id(s.state, id) is .Some(ci) {
+                name = s.state.custom[ci].name.clone()
+                delete_custom(mut s.state, id)
+                let _ = remove_str(mut s.state.favs, id)
+                let t: str = "Deleted "
+                t.push(name)
+                toast(mut s, t)
+                s.want_persist = true
+            }
+            s.sheet_open = false
+            s.custom_open = false
+        }
+
+        // ---- You / profile ----------------------------------------------------
+        .StepGoal { which, delta } => {
+            if which == 0u64 {
+                s.state.goal = clamp_f(s.state.goal + delta.to_f64() * 100.0, 1200.0, 3500.0).round()
+                s.state.protein_goal = 0.0
+                s.state.carb_goal = 0.0
+                s.state.fat_goal = 0.0
+            } else if which == 1u64 {
+                s.state.water_goal = clamp_f(s.state.water_goal + delta.to_f64(), 3.0, 14.0).round()
+            } else if which == 2u64 {
+                s.state.glass_ml = clamp_f(s.state.glass_ml + delta.to_f64() * 50.0, 150.0, 400.0).round()
+            } else {
+                s.state.sleep_goal_h = clamp_f(s.state.sleep_goal_h + delta.to_f64(), 5.0, 11.0).round()
+            }
+            s.want_persist = true
+        }
+        .SetName { value } => {
+            s.name_draft = value
+            s.state.name = std.text.trim(s.name_draft).clone()
+            s.want_persist = true
+        }
+        .SetTheme { theme } => {
+            if theme == "dark" || theme == "light" || theme == "midnight" || theme == "forest" || theme == "ember" {
+                s.state.theme = theme
+                s.want_persist = true
+            }
+        }
+        .SetSex { sex } => {
+            s.state.body.sex = if sex == "female" { "female".clone() } else { "male".clone() }
+            s.want_persist = true
+        }
+        .SetBodyGoal { goal } => {
+            if goal == "cut" || goal == "bulk" || goal == "maintain" {
+                s.state.body.goal = goal
+                s.want_persist = true
+            }
+        }
+        .SetBodyField { field, value } => {
+            if field == 0u64 {
+                s.body_age = value
+                let n = parse_f64(s.body_age)
+                if n >= 10.0 && n <= 110.0 { s.state.body.age = n }
+            } else if field == 1u64 {
+                s.body_height = value
+                let n = parse_f64(s.body_height)
+                if n >= 100.0 && n <= 250.0 { s.state.body.height = n }
+            } else if field == 2u64 {
+                s.body_weight = value
+                let n = parse_f64(s.body_weight)
+                if n >= 25.0 && n <= 350.0 { s.state.body.weight = n }
+            } else {
+                s.body_target = value
+                let n = parse_f64(s.body_target)
+                if n >= 25.0 && n <= 350.0 { s.state.body.target_weight = n }
+            }
+            s.want_persist = true
+        }
+        .SetActivity { value } => {
+            s.state.body.activity = value
+            s.want_persist = true
+        }
+        .SetPace { value } => {
+            s.state.body.pace = value
+            s.want_persist = true
+        }
+        .ApplyPlan => {
+            let p = calc_plan(s.state)
+            apply_plan(mut s.state, p)
+            let t: str = "Goal: "
+            t.push(fmt(p.target))
+            t.push(" kcal · P ")
+            t.push(fmt(p.protein))
+            t.push("g · C ")
+            t.push(fmt(p.carb))
+            t.push("g · F ")
+            t.push(fmt(p.fat))
+            t.push("g")
+            toast(mut s, t)
+            s.want_persist = true
+        }
+        .LogWeight => {
+            let w = parse_f64(s.body_weight)
+            if w <= 0.0 {
+                toast(mut s, "Enter your weight first")
+            } else {
+                weight_set(mut s.state, s.date, w)
+                let t: str = "Weight logged: "
+                t.push(fmt_trim(w, 1u8))
+                t.push(" kg")
+                toast(mut s, t)
+                s.want_persist = true
+            }
+        }
+        .ResetToday => {
+            clear_day(mut s.state, s.date)
+            water_set(mut s.state, s.date, 0.0)
+            toast(mut s, "Today cleared — fresh start")
+            s.want_persist = true
+        }
+        .ExportBackup => {
+            let json = state_json(s.state)
+            let name: str = "kcal-backup-"
+            name.push(s.date)
+            name.push(".json")
+            s.want_download = true
+            s.download_name = name
+            s.download_data = json
+        }
+        .ImportBackup => { s.want_pick = true }
+        .ShareSummary => {
+            s.want_share = true
+            s.share_payload = build_share_text(s)
+        }
+        .CheckUpdate => { run_update_check(mut s) }
+        .InstallApp => { s.want_install = true }
+        .OpenRelease => {
+            if s.update_url.len() > 0u64 {
+                s.want_open_url = s.update_url.clone()
+            }
+        }
+
+        // ---- Barcode ----------------------------------------------------------
+        .OpenBarcode => {
+            s.barcode_open = true
+            s.barcode_code = ""
+            s.barcode_status = ""
+            s.custom_open = false
+            s.sheet_open = false
+        }
+        .CloseBarcode => { s.barcode_open = false }
+        .BarcodeCode { value } => { s.barcode_code = value }
+        .LookupBarcode => {
+            let code = std.text.trim(s.barcode_code)
+            if code.len() < 6u64 {
+                s.barcode_status = "Enter the number under the barcode".clone()
+            } else {
+                s.barcode_status = "Looking up on Open Food Facts…".clone()
+                let url: str = "https://world.openfoodfacts.org/api/v2/product/"
+                url.push(code)
+                url.push(".json?fields=product_name,brands,nutriments")
+                s.want_http = true
+                s.http_req_url = url
+                s.http_req_mode = 2u64
+                s.http_req_timeout = 15000.0
+            }
+        }
+    }
+    cmds
+}
+
+fn build_share_text(s: App) -> str {
+    let list = entries_on(s.state, s.date)
+    let t = totals(list)
+    let mt = macro_targets(s.state)
+    let out: str = "My KCAL day — "
+    out.push(s.date)
+    out.push("\n")
+    out.push(fmt(t.kcal))
+    out.push(" / ")
+    out.push(fmt(s.state.goal))
+    out.push(" kcal")
+    out.push("\nProtein ")
+    out.push(fmt(t.p))
+    out.push("g · Carbs ")
+    out.push(fmt(t.c))
+    out.push("g · Fat ")
+    out.push(fmt(t.f))
+    out.push("g")
+    out.push("\nWater ")
+    out.push(fmt(water_get(s.state, s.date)))
+    out.push(" / ")
+    out.push(fmt(s.state.water_goal))
+    out.push(" glasses")
+    out.push("\nStreak: ")
+    out.push(fmt(streak_days(s.state, s.date).to_f64()))
+    out.push(" days · Protein target ")
+    out.push(fmt(mt.p))
+    out.push("g")
+    out
+}
+
+fn run_update_check(mut s: App) {
+    s.update_status = "Checking GitHub…".clone()
+    s.update_available = false
+    s.update_url = ""
+    s.want_http = true
+    s.http_req_url = "https://api.github.com/repos/JohnyOhnedev/KCAL/releases/latest"
+    s.http_req_mode = 1u64
+    s.http_req_timeout = 15000.0
+}
+
+fn handle_update_response(mut s: App, body: str) {
+    s.state.last_update_check = s.now_ms
+    let latest: str = ""
+    let notes: str = ""
+    let url: str = "https://github.com/JohnyOhnedev/KCAL/releases/latest"
+    if parse_doc(body) is .Some(doc) {
+        let root = doc.root()
+        if root.get("tag_name") is .Some(tag) {
+            if tag.as_str() is .Some(tv) {
+                let t = std.text.trim(tv)
+                latest = if t.len() > 0u64 && std.text.byte(t, 0u64) == 118u8 { substr(t, 1u64, t.len()) } else { t.clone() }
+            }
+        }
+        if root.get("body") is .Some(b) {
+            if b.as_str() is .Some(bv) { notes = substr(bv, 0u64, if bv.len() > 220u64 { 220u64 } else { bv.len() }) }
+        }
+        if root.get("html_url") is .Some(u) {
+            if u.as_str() is .Some(uv) { url = uv.clone() }
+        }
+    }
+    if latest.len() > 0u64 && version_cmp(latest, "2.0.0") > 0i64 {
+        s.update_status = "Update available: v${latest} (you have v2.0.0)"
+        s.update_latest = latest.clone()
+        s.update_note = "v${latest} is available. ${notes}"
+        s.update_url = url
+        s.update_available = true
+        let t: str = "Update available: v"
+        t.push(latest)
+        toast(mut s, t)
+        s.want_vibrate = 12i32
+    } else if latest.len() > 0u64 {
+        s.update_status = "You're up to date (KCAL v2.0.0)"
+        s.update_note = ""
+        s.update_url = ""
+        s.update_latest = ""
+        toast(mut s, "You're on the latest version")
+    } else {
+        s.update_status = "Couldn’t read the release info — you’re on v2.0.0"
+        s.update_note = "Tap below to open the releases page in your browser."
+        s.update_url = url
+        s.update_available = true
+    }
+    s.want_persist = true
+}
+
+fn nutr_num(n: std.json.DocNode, key: str) -> f64 {
+    if n.get(key) is .Some(v) {
+        if v.as_f64() is .Some(x) { return x }
+    }
+    0.0
+}
+
+fn handle_barcode_response(mut s: App, body: str) {
+    if parse_doc(body) is .Some(doc) {
+        let root = doc.root()
+        let status_ok = if root.get("status") is .Some(st) {
+            st.as_f64() is .Some(v) && v > 0.5
+        } else { false }
+        if status_ok {
+            let pname: str = ""
+            let brand: str = ""
+            if root.get("product") is .Some(prod) {
+                if prod.get("product_name") is .Some(nm) {
+                    if nm.as_str() is .Some(nv) { pname = nv.clone() }
+                }
+                if prod.get("brands") is .Some(br) {
+                    if br.as_str() is .Some(bv) { brand = bv.clone() }
+                }
+                let kcal100: f64 = 0.0
+                let p100: f64 = 0.0
+                let c100: f64 = 0.0
+                let f100: f64 = 0.0
+                let fib100: f64 = 0.0
+                let sug100: f64 = 0.0
+                let sod_mg: f64 = 0.0
+                if prod.get("nutriments") is .Some(nut) {
+                    kcal100 = nutr_num(nut, "energy-kcal_100g")
+                    if kcal100 <= 0.0 { kcal100 = nutr_num(nut, "energy-kj_100g") / 4.184 }
+                    p100 = nutr_num(nut, "proteins_100g")
+                    c100 = nutr_num(nut, "carbohydrates_100g")
+                    f100 = nutr_num(nut, "fat_100g")
+                    fib100 = nutr_num(nut, "fiber_100g")
+                    sug100 = nutr_num(nut, "sugars_100g")
+                    sod_mg = nutr_num(nut, "sodium_100g") * 1000.0
+                    if sod_mg <= 0.0 { sod_mg = nutr_num(nut, "salt_100g") * 400.0 }
+                }
+                let nm = if std.text.trim(pname).len() == 0u64 { "Packaged food".clone() } else { std.text.trim(pname).clone() }
+                let grams = 100.0
+                if prod.get("serving_quantity") is .Some(sq) {
+                    if sq.as_f64() is .Some(g) && g > 0.0 && g <= 2000.0 { grams = g.round() }
+                }
+                open_custom_draft(mut s, "")
+                s.custom_name = nm
+                let sv: str = "1 serving ("
+                sv.push(fmt_trim(grams, 0u8))
+                sv.push(" g)")
+                s.custom_serving = sv
+                s.custom_grams = fmt_trim(grams, 0u8)
+                s.custom_kcal = fmt_trim((kcal100 * grams / 100.0).round(), 0u8)
+                s.custom_p = fmt_trim(p100 * grams / 100.0, 1u8)
+                s.custom_c = fmt_trim(c100 * grams / 100.0, 1u8)
+                s.custom_f = fmt_trim(f100 * grams / 100.0, 1u8)
+                s.custom_fibre = fmt_trim(fib100 * grams / 100.0, 1u8)
+                s.custom_sugar = fmt_trim(sug100 * grams / 100.0, 1u8)
+                s.custom_sodium = fmt_trim((sod_mg * grams / 100.0).round(), 0u8)
+                s.custom_cat = "Lunch".clone()
+                s.barcode_open = false
+                let t: str = "Found "
+                t.push(s.custom_name.clone())
+                if std.text.trim(brand).len() > 0u64 { t.push(" · ") }
+                toast(mut s, t)
+            } else {
+                s.barcode_status = "That product wasn’t found — try another code".clone()
+            }
+        } else {
+            s.barcode_status = "That product wasn’t found — try another code".clone()
+        }
+    } else {
+        s.barcode_status = "Couldn’t read the Open Food Facts reply".clone()
+    }
+}
+
+// ---- Frame-boundary host effects (run with Host capability) -----------------
+
+fn poll_host(mut s: App) needs { Host } {
+    if s.import_pending {
+        let st = pick_status()
+        if st == 1i32 {
+            let bytes = pick_bytes()
+            let txt = std.text.from_utf8_lossy(bytes.view_of())
+            if import_backup(txt) is .Some(rec) {
+                s.state = rec
+                s.active_cat = "All".clone()
+                s.query = ""
+                s.food_page = 1u64
+                sync_profile_drafts(mut s)
+                toast(mut s, "Backup imported — welcome back")
+                persist(s)
+            } else {
+                toast(mut s, "That file doesn’t look like a KCAL backup")
+            }
+            pick_clear()
+            s.import_pending = false
+        } else if s.now_ms >= s.import_deadline {
+            s.import_pending = false
+        }
+    }
+    if s.http_mode != 0u64 {
+        let st = http_status()
+        if st == 2i32 {
+            let bytes = http_bytes()
+            let txt = std.text.from_utf8_lossy(bytes.view_of())
+            let mode = s.http_mode
+            s.http_mode = 0u64
+            http_clear()
+            if mode == 1u64 {
+                handle_update_response(mut s, txt)
+            } else if mode == 2u64 {
+                handle_barcode_response(mut s, txt)
+            }
+        } else if st == -1i32 {
+            let mode = s.http_mode
+            s.http_mode = 0u64
+            http_clear()
+            if mode == 1u64 {
+                s.update_status = "Couldn’t auto-check the repo — you’re on v2.0.0".clone()
+                s.update_note = "This repo may be private, so the in-app check can’t read it. Tap below to open the releases page in your browser.".clone()
+                s.update_url = "https://github.com/JohnyOhnedev/KCAL/releases/latest".clone()
+                s.update_available = true
+                s.state.last_update_check = s.now_ms
+                persist(s)
+            } else if mode == 2u64 {
+                s.barcode_status = "Couldn’t reach Open Food Facts — check your connection".clone()
+            }
+        } else if s.now_ms >= s.http_deadline {
+            let mode = s.http_mode
+            s.http_mode = 0u64
+            http_clear()
+            if mode == 1u64 {
+                s.update_status = "Couldn’t auto-check — you’re on v2.0.0".clone()
+            } else if mode == 2u64 {
+                s.barcode_status = "Lookup timed out — try again".clone()
+            }
+        }
+    }
+}
+
+fn flush_host(mut s: App) needs { Host } {
+    if s.want_persist {
+        s.want_persist = false
+        persist(s)
+    }
+    if s.want_vibrate > 0 {
+        vibrate(s.want_vibrate)
+        s.want_vibrate = 0
+    }
+    if s.want_download {
+        s.want_download = false
+        let ok = download_file(s.download_name, s.download_data)
+        if ok { toast(mut s, "Backup downloaded") }
+    }
+    if s.want_share {
+        s.want_share = false
+        let ok = share_text("KCAL progress", s.share_payload)
+        if ok {
+            toast(mut s, "Share sheet opened")
+        } else {
+            toast(mut s, "Sharing isn’t available here")
+        }
+    }
+    if s.want_pick {
+        s.want_pick = false
+        let started = pick_start()
+        if started {
+            s.import_pending = true
+            s.import_deadline = s.now_ms + 180000.0
+        } else {
+            toast(mut s, "Couldn’t open a file picker here")
+        }
+    }
+    if s.want_install {
+        s.want_install = false
+        let res = install_prompt()
+        if res == 1i32 {
+            toast(mut s, "Follow your browser’s install prompt")
+        } else if s.is_ios {
+            toast(mut s, "Tap Share in Safari, then “Add to Home Screen”")
+        } else if s.is_android {
+            toast(mut s, "Open the menu and tap “Add to Home screen”")
+        } else {
+            toast(mut s, "Open KCAL in Chrome (Android) or Safari (iPhone) to install")
+        }
+    }
+    if s.want_open_url.len() > 0u64 {
+        let url = s.want_open_url.clone()
+        s.want_open_url = ""
+        let ok = open_url(url)
+        if !ok { toast(mut s, "Couldn’t open the browser") }
+    }
+    if s.want_http {
+        s.want_http = false
+        let mode = s.http_req_mode
+        let ok = http_start(s.http_req_url, 1i32)
+        if ok {
+            s.http_mode = mode
+            s.http_deadline = s.now_ms + s.http_req_timeout
+        } else if mode == 1u64 {
+            s.update_status = "Couldn’t start the check here".clone()
+        } else {
+            s.barcode_status = "Couldn’t start the lookup here".clone()
+        }
+    }
+}
+
+/// Refresh host-derived clocks and poll pending IO before stepping.
+pub fn boundary_pre(mut s: App) needs { Host } {
+    s.now_ms = now_ms()
+    s.hour = env(0i32).to_i64()
+    s.date = today_date()
+    s.is_standalone = env(1i32) > 0.5
+    s.is_ios = env(2i32) > 0.5
+    s.is_android = env(3i32) > 0.5
+    poll_host(mut s)
+}
+
+/// Perform deferred host effects after stepping.
+pub fn boundary_post(mut s: App) needs { Host } {
+    flush_host(mut s)
+}

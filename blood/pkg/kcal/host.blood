@@ -1,0 +1,120 @@
+/// Host bridge: browser capabilities imported from the JS side (`env.host_*`).
+namespace kcal
+
+pub extern service Host {
+    fn host_now_ms() -> f64 = "host_now_ms"
+    fn host_load(mut out: [u8], key: [u8]) -> i32 = "host_load"
+    fn host_save(key: [u8], val: [u8]) -> i32 = "host_save"
+    fn host_date(offset: i32, mut out: [u8]) -> i32 = "host_date"
+    fn host_asset_len() -> i32 = "host_asset_len"
+    fn host_asset_read(offset: i32, mut out: [u8]) -> i32 = "host_asset_read"
+    fn host_copy(data: [u8]) -> i32 = "host_copy"
+    fn host_download(name: [u8], data: [u8]) -> i32 = "host_download"
+    fn host_share(title: [u8], text: [u8]) -> i32 = "host_share"
+    fn host_pick_start() -> i32 = "host_pick_start"
+    fn host_pick_status() -> i32 = "host_pick_status"
+    fn host_pick_len() -> i32 = "host_pick_len"
+    fn host_pick_read(offset: i32, mut out: [u8]) -> i32 = "host_pick_read"
+    fn host_pick_clear() -> i32 = "host_pick_clear"
+    fn host_vibrate(ms: i32) -> i32 = "host_vibrate"
+    fn host_http_start(url: [u8], mode: i32) -> i32 = "host_http_start"
+    fn host_http_status() -> i32 = "host_http_status"
+    fn host_http_len() -> i32 = "host_http_len"
+    fn host_http_read(offset: i32, mut out: [u8]) -> i32 = "host_http_read"
+    fn host_http_clear() -> i32 = "host_http_clear"
+    fn host_install() -> i32 = "host_install"
+    fn host_env(kind: i32) -> f64 = "host_env"
+    fn host_open_url(url: [u8]) -> i32 = "host_open_url"
+}
+
+pub fn now_ms() -> f64 needs { Host } { Host.host_now_ms() }
+
+pub fn save_text(key: str, val: str) -> bool needs { Host } {
+    Host.host_save(key, val) != 0
+}
+
+pub fn load_bytes(key: str) -> Vec<u8> needs { Host } {
+    let scratch: [u8; 1] = [0u8; 1]
+    let need = Host.host_load(mut scratch[0u64..0u64], key)
+    if need <= 0 { return [] }
+    let n = need.to_u64()
+    let b: buf<u8> = std.buf.filled<u8>(n, 0u8)
+    let got = Host.host_load(mut std.buf.slice_u8_mut(mut b, 0u64, n), key)
+    let len = if got > 0 && got.to_u64() <= n { got.to_u64() } else { 0u64 }
+    let out: Vec<u8> = []
+    let slice = std.buf.slice_u8(b, 0u64, len)
+    for i in 0..len { out.push(slice[i]) }
+    out
+}
+
+pub fn load_text(key: str) -> str needs { Host } {
+    let bytes = load_bytes(key)
+    std.text.from_utf8_lossy(bytes.view_of())
+}
+
+/// Local calendar date `YYYY-MM-DD` shifted by `offset` days (0 = today).
+pub fn date_shift(offset: i32) -> str needs { Host } {
+    let z: [u8; 32] = [0u8; 32]
+    let n = Host.host_date(offset, mut z[0u64..32u64])
+    let len: u64 = if n > 0 && n <= 32 { n.to_u64() } else { 0u64 }
+    if len == 0u64 { return "2026-01-01" }
+    std.text.from_utf8_lossy(z[0u64..len])
+}
+
+pub fn today_date() -> str needs { Host } { date_shift(0i32) }
+
+pub fn asset_bytes() -> Vec<u8> needs { Host } {
+    let need = Host.host_asset_len()
+    if need <= 0 { return [] }
+    let n = need.to_u64()
+    let b: buf<u8> = std.buf.filled<u8>(n, 0u8)
+    let got = Host.host_asset_read(0i32, mut std.buf.slice_u8_mut(mut b, 0u64, n))
+    let len = if got > 0 && got.to_u64() <= n { got.to_u64() } else { 0u64 }
+    let out: Vec<u8> = []
+    let slice = std.buf.slice_u8(b, 0u64, len)
+    for i in 0..len { out.push(slice[i]) }
+    out
+}
+
+pub fn pick_bytes() -> Vec<u8> needs { Host } {
+    let need = Host.host_pick_len()
+    if need <= 0 { return [] }
+    let n = need.to_u64()
+    let b: buf<u8> = std.buf.filled<u8>(n, 0u8)
+    let got = Host.host_pick_read(0i32, mut std.buf.slice_u8_mut(mut b, 0u64, n))
+    let len = if got > 0 && got.to_u64() <= n { got.to_u64() } else { 0u64 }
+    let out: Vec<u8> = []
+    let slice = std.buf.slice_u8(b, 0u64, len)
+    for i in 0..len { out.push(slice[i]) }
+    out
+}
+
+pub fn http_start(url: str, mode: i32) -> bool needs { Host } { Host.host_http_start(url, mode) == 1i32 }
+
+pub fn http_status() -> i32 needs { Host } { Host.host_http_status() }
+
+pub fn http_clear() needs { Host } { let _ = Host.host_http_clear() }
+
+pub fn http_bytes() -> Vec<u8> needs { Host } {
+    let need = Host.host_http_len()
+    if need <= 0 { return [] }
+    let n = need.to_u64()
+    let b: buf<u8> = std.buf.filled<u8>(n, 0u8)
+    let got = Host.host_http_read(0i32, mut std.buf.slice_u8_mut(mut b, 0u64, n))
+    let len = if got > 0 && got.to_u64() <= n { got.to_u64() } else { 0u64 }
+    let out: Vec<u8> = []
+    let slice = std.buf.slice_u8(b, 0u64, len)
+    for i in 0..len { out.push(slice[i]) }
+    out
+}
+
+pub fn copy_text(data: str) -> bool needs { Host } { Host.host_copy(data) != 0 }
+pub fn download_file(name: str, data: str) -> bool needs { Host } { Host.host_download(name, data) != 0 }
+pub fn share_text(title: str, data: str) -> bool needs { Host } { Host.host_share(title, data) != 0 }
+pub fn pick_start() -> bool needs { Host } { Host.host_pick_start() != 0 }
+pub fn pick_status() -> i32 needs { Host } { Host.host_pick_status() }
+pub fn pick_clear() needs { Host } { let _ = Host.host_pick_clear() }
+pub fn vibrate(ms: i32) needs { Host } { let _ = Host.host_vibrate(ms) }
+pub fn install_prompt() -> i32 needs { Host } { Host.host_install() }
+pub fn env(kind: i32) -> f64 needs { Host } { Host.host_env(kind) }
+pub fn open_url(url: str) -> bool needs { Host } { Host.host_open_url(url) != 0 }

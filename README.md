@@ -4,10 +4,13 @@ A free, mobile-first calorie tracker built for Kerala food. No subscription, no 
 
 KCAL ships in two builds from one food database: a **native Android app** (Kotlin + Jetpack Compose, the current primary build) and the original **web/PWA app** — plus a legacy WebView APK kept for the web build's barcode lookup.
 
-> **Current version: v1.6.0** (versionCode 15, on `main`) · **Latest published release: [v1.6.0](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.6.0)** · **1,700 foods** · Android 7.0+ (minSdk 24) · iPhone/iPad via the installable web app
+> **Web/PWA rewrite:** the web app UI and logic now live in **Blood** (`blood/pkg/kcal/*.blood`, compiled to `kcal.wasm` with Blood 0.0.19), rendered by Blood's browser UI host (`host.js` / `window.js` / `render.js`) with a small JS bridge (`main.js`) for localStorage, files, clipboard, haptics, install prompts and network lookups. The food table is bundled as `foods.kcal`, and `kcal-v1` localStorage data remains compatible with older versions.
+
+> **Current version: v2.0.0** (versionCode 16, on `main`) · **Latest published release: [v1.6.0](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.6.0)** · **1,700 foods** · Android 7.0+ (minSdk 24) · iPhone/iPad via the installable web app
 
 ## What's new
 
+- **v2.0.0** — **Rewritten in Blood, mobile-only Midjourney-inspired UI**: the web/PWA app is now compiled from Blood (`blood/pkg/kcal/*.blood`) to `kcal.wasm`, with a dark, animated phone-first interface — calorie ring and macro bars, gradient dish-art food grid, prompt-style search, bottom sheets, toasts, all five themes, and the same `kcal-v1` offline storage. The Android WebView wrapper now serves the Blood bundle over an app-assets HTTPS origin. Version bumped to **2.0.0** (versionCode 16).
 - **v1.6.0** — **iPhone + iPad support and Fibre alerts**: Fibre now shows the same red flashing OVER alert as the other macros when it goes above 28 g (Today and Progress, native and web). The web app is now a full cross-platform app: on iPhone/iPad open it in Safari, tap **Share → Add to Home Screen**, and it runs full-screen like a native app — Apple touch icon, black-translucent status bar, notch/Dynamic Island safe areas, a portrait home-screen manifest, offline service-worker caching, iOS-safe inputs and selects, and an **Install app** card in “You” that walks you through Android Chrome install or iPhone Add to Home Screen. Android keeps the native APK plus the same installable web app. Version bumped to **1.6.0** (versionCode 15).
 - **v1.5.4** — **Over-limit macro alerts**: macro tiles and bars flash red and show OVER when Protein, Carbs, Fat or Sugar goes above its recommended limit (Fibre was added in 1.6.0). Works on Today and Progress in both native and web. Version bumped to **1.5.4** (versionCode 14).
 - **v1.5.3** — **Faster theme notice**: the theme-change popup is now an in-app notice that fades fast and is replaced at once when you tap another theme, so it never shows a previous theme name. Other toasts cancel the one before them. Version bumped to **1.5.3** (versionCode 13).
@@ -66,7 +69,7 @@ Then open `http://<your-computer-ip>:8000` on your phone (same Wi-Fi) and use **
 
 ## Build from source
 
-**Native Android app** (current build, v1.6.0) — prerequisites: JDK 17 + Android SDK 34.
+**Native Android app** (current build, v2.0.0) — prerequisites: JDK 17 + Android SDK 34.
 
 ```powershell
 cd android-native

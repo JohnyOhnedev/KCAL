@@ -12,11 +12,17 @@ import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.io.IOException;
+import java.io.InputStream;
+
 public class MainActivity extends Activity {
+    private static final String ASSET_HOST = "kcal.appassets.local";
     private WebView webView;
 
     @Override
@@ -50,6 +56,8 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             private boolean openExternal(String url) {
                 if (url.startsWith("http://") || url.startsWith("https://")) {
+                    Uri parsed = Uri.parse(url);
+                    if (ASSET_HOST.equals(parsed.getHost())) return false;
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
                     } catch (Exception ignored) {
@@ -67,6 +75,28 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return openExternal(request.getUrl().toString());
+            }
+
+            // Serve the Blood/Wasm web bundle over an https origin so ES modules,
+            // WebAssembly.instantiate and fetch('foods.kcal') work inside the APK.
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (!ASSET_HOST.equals(uri.getHost())) return super.shouldInterceptRequest(view, request);
+                String path = uri.getPath();
+                if (path == null || path.isEmpty() || path.equals("/")) path = "/index.html";
+                String rel = path.startsWith("/") ? path.substring(1) : path;
+                try {
+                    InputStream stream = getAssets().open("www/" + rel);
+                    String mime = mimeType(rel);
+                    String encoding = mime.startsWith("text/")
+                            || mime.equals("application/javascript")
+                            || mime.equals("application/json")
+                            || mime.equals("application/manifest+json") ? "UTF-8" : null;
+                    return new WebResourceResponse(mime, encoding, stream);
+                } catch (IOException e) {
+                    return super.shouldInterceptRequest(view, request);
+                }
             }
         });
         webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
@@ -104,7 +134,21 @@ public class MainActivity extends Activity {
         });
 
         setContentView(webView);
-        webView.loadUrl("file:///android_asset/www/index.html");
+        webView.loadUrl("https://" + ASSET_HOST + "/index.html");
+    }
+
+    private static String mimeType(String path) {
+        String p = path.toLowerCase();
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".js")) return "application/javascript";
+        if (p.endsWith(".wasm")) return "application/wasm";
+        if (p.endsWith(".webmanifest")) return "application/manifest+json";
+        if (p.endsWith(".json")) return "application/json";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".wgsl")) return "text/plain";
+        return "application/octet-stream";
     }
 
     @Override

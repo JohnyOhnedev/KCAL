@@ -1,0 +1,529 @@
+/// Persistence in the original `kcal-v1` JSON shape, so existing KCAL data survives.
+namespace kcal
+
+pub const STORAGE_KEY: str = "kcal-v1"
+
+fn jstr(n: std.json.DocNode, key: str, def: str) -> str {
+    if n.get(key) is .Some(v) {
+        if v.as_str() is .Some(s) { return s.clone() }
+    }
+    def.clone()
+}
+
+fn jf64(n: std.json.DocNode, key: str, def: f64) -> f64 {
+    if n.get(key) is .Some(v) {
+        if v.as_f64() is .Some(x) { return x }
+        if v.as_i64() is .Some(x) { return x.to_f64() }
+        if v.as_u64() is .Some(x) { return x.to_f64() }
+    }
+    def
+}
+
+fn jbool(n: std.json.DocNode, key: str, def: bool) -> bool {
+    if n.get(key) is .Some(v) {
+        if v.as_bool() is .Some(b) { return b }
+    }
+    def
+}
+
+fn has_key(n: std.json.DocNode, key: str) -> bool {
+    n.get(key) is .Some(_)
+}
+
+fn is_null_key(n: std.json.DocNode, key: str) -> bool {
+    if n.get(key) is .Some(v) { return v.is_null() }
+    true
+}
+
+fn valid_theme(t: str) -> bool {
+    t == "dark" || t == "light" || t == "midnight" || t == "forest" || t == "ember"
+}
+
+fn parse_entry(e: std.json.DocNode) -> Entry {
+    Entry {
+        id: jstr(e, "id", "")
+        name: jstr(e, "name", "")
+        ml: jstr(e, "ml", "")
+        serving: jstr(e, "serving", "")
+        meal: jstr(e, "meal", "Lunch")
+        qty: jf64(e, "qty", 1.0)
+        kcal: jf64(e, "kcal", 0.0)
+        p: jf64(e, "p", 0.0)
+        c: jf64(e, "c", 0.0)
+        f: jf64(e, "f", 0.0)
+        fibre: jf64(e, "fibre", 0.0)
+        sugar: jf64(e, "sugar", 0.0)
+        sodium: jf64(e, "sodium", 0.0)
+        tone: jf64(e, "tone", 0.0).to_u8()
+        cat: jstr(e, "cat", "")
+        glyph: jstr(e, "glyph", "?")
+    }
+}
+
+fn parse_food(e: std.json.DocNode, force_custom: bool) -> Food {
+    let name = jstr(e, "name", "")
+    let f = Food {
+        id: jstr(e, "id", "")
+        name: name.clone()
+        ml: jstr(e, "ml", "")
+        cat: jstr(e, "cat", "Lunch")
+        serving: jstr(e, "serving", "1 serving")
+        grams: jf64(e, "grams", 0.0)
+        kcal: jf64(e, "kcal", 0.0)
+        p: jf64(e, "p", 0.0)
+        c: jf64(e, "c", 0.0)
+        f: jf64(e, "f", 0.0)
+        fibre: jf64(e, "fibre", 0.0)
+        tone: jf64(e, "tone", 0.0).to_u8()
+        desc: jstr(e, "desc", "")
+        sugar: jf64(e, "sugar", 0.0)
+        sodium: jf64(e, "sodium", 0.0)
+        custom: force_custom || jbool(e, "custom", false)
+    }
+    f
+}
+
+fn parse_sleep(e: std.json.DocNode, date: str) -> DaySleep {
+    DaySleep {
+        date: date.clone()
+        bed: jstr(e, "bed", "22:30")
+        wake: jstr(e, "wake", "06:30")
+        quality: jf64(e, "quality", 3.0).to_u64()
+    }
+}
+
+pub fn load_state() -> State needs { kcal.Host } {
+    let raw = load_text(STORAGE_KEY)
+    let s = State.new()
+    s.date = today_date()
+    if raw.len == 0u64 {
+        s.loaded = true
+        return s
+    }
+    let parsed: Option<std.json.Doc> = try { .Some(std.json.Doc.parse(raw)?) } catch { e => .None }
+    let .Some(doc) = parsed else {
+        s.loaded = true
+        return s
+    }
+    let root = doc.root()
+    if !root.is_object() {
+        s.loaded = true
+        return s
+    }
+    s.goal = jf64(root, "goal", 2000.0)
+    s.water_goal = jf64(root, "waterGoal", 8.0)
+    s.sleep_goal_h = jf64(root, "sleepGoalH", 8.0)
+    s.theme = jstr(root, "theme", "dark")
+    s.name = jstr(root, "name", "")
+    s.glass_ml = jf64(root, "glassMl", 250.0)
+    s.protein_goal = jf64(root, "proteinGoal", 0.0)
+    s.carb_goal = jf64(root, "carbGoal", 0.0)
+    s.fat_goal = jf64(root, "fatGoal", 0.0)
+    s.fast_goal_h = jf64(root, "fastGoalH", 16.0)
+    s.last_update_check = jf64(root, "lastUpdateCheck", 0.0)
+    let schema = jf64(root, "schemaVersion", 0.0)
+
+    if schema < 2.0 {
+        // True-zero reset for pre-v2 demo data, matching the original app.
+        s.loaded = true
+        normalize(mut s)
+        return s
+    }
+
+    if root.get("logs") is .Some(logs) {
+        if logs.is_object() {
+            let it: std.json.DocFields = logs.fields()
+            while it.next(logs) is .Some(f) {
+                let key = f.key_str().clone()
+                let day = f.value
+                if day.is_array() {
+                    let entries: Vec<Entry> = []
+                    let eit: std.json.DocElems = day.elems()
+                    while eit.next(day) is .Some(el) {
+                        if el.is_object() { entries.push(parse_entry(el)) }
+                    }
+                    s.logs.push(DayLog { date: key, entries })
+                }
+            }
+        }
+    }
+    if root.get("water") is .Some(m) {
+        if m.is_object() {
+            let it: std.json.DocFields = m.fields()
+            while it.next(m) is .Some(f) {
+                let key = f.key_str().clone()
+                if f.value.as_f64() is .Some(x) { s.water.push(DayNum { date: key, value: x }) }
+                else if f.value.as_i64() is .Some(x) { s.water.push(DayNum { date: key, value: x.to_f64() }) }
+            }
+        }
+    }
+    if root.get("history") is .Some(m) {
+        if m.is_object() {
+            let it: std.json.DocFields = m.fields()
+            while it.next(m) is .Some(f) {
+                let key = f.key_str().clone()
+                if f.value.as_f64() is .Some(x) { s.history.push(DayNum { date: key, value: x }) }
+                else if f.value.as_i64() is .Some(x) { s.history.push(DayNum { date: key, value: x.to_f64() }) }
+            }
+        }
+    }
+    if root.get("weights") is .Some(m) {
+        if m.is_object() {
+            let it: std.json.DocFields = m.fields()
+            while it.next(m) is .Some(f) {
+                let key = f.key_str().clone()
+                if f.value.as_f64() is .Some(x) { s.weights.push(DayNum { date: key, value: x }) }
+                else if f.value.as_i64() is .Some(x) { s.weights.push(DayNum { date: key, value: x.to_f64() }) }
+            }
+        }
+    }
+    if root.get("sleep") is .Some(m) {
+        if m.is_object() {
+            let it: std.json.DocFields = m.fields()
+            while it.next(m) is .Some(f) {
+                let key = f.key_str().clone()
+                if f.value.is_object() { s.sleep.push(parse_sleep(f.value, key)) }
+            }
+        }
+    }
+    if root.get("custom") is .Some(arr) {
+        if arr.is_array() {
+            let it: std.json.DocElems = arr.elems()
+            while it.next(arr) is .Some(el) {
+                if el.is_object() { s.custom.push(parse_food(el, true)) }
+            }
+        }
+    }
+    if root.get("favs") is .Some(arr) {
+        if arr.is_array() {
+            let it: std.json.DocElems = arr.elems()
+            while it.next(arr) is .Some(el) {
+                if el.as_str() is .Some(v) { s.favs.push(v.clone()) }
+            }
+        }
+    }
+    if root.get("fast") is .Some(f) {
+        if f.is_object() {
+            s.fast.active = true
+            s.fast.start = jf64(f, "start", 0.0)
+            s.fast.goal_h = jf64(f, "goalH", s.fast_goal_h)
+        }
+    }
+    if root.get("fastLog") is .Some(arr) {
+        if arr.is_array() {
+            let it: std.json.DocElems = arr.elems()
+            while it.next(arr) is .Some(el) {
+                if el.is_object() {
+                    s.fast_log.push(FastLog {
+                        end: jf64(el, "end", 0.0)
+                        hours: jf64(el, "hours", 0.0)
+                        goal_h: jf64(el, "goalH", 16.0)
+                    })
+                }
+            }
+        }
+    }
+    if root.get("body") is .Some(b) {
+        if b.is_object() {
+            s.body.sex = jstr(b, "sex", "male")
+            s.body.age = jf64(b, "age", 24.0)
+            s.body.height = jf64(b, "height", 175.0)
+            s.body.weight = jf64(b, "weight", 70.0)
+            s.body.activity = jstr(b, "activity", "1.55")
+            s.body.pace = jstr(b, "pace", "500")
+            s.body.goal = jstr(b, "goal", "maintain")
+            s.body.target_weight = jf64(b, "targetWeight", 0.0)
+        }
+    }
+    s.loaded = true
+    normalize(mut s)
+    s
+}
+
+pub fn normalize(mut s: State) {
+    if s.sleep_goal_h <= 0.0 { s.sleep_goal_h = 8.0 }
+    if s.glass_ml <= 0.0 { s.glass_ml = 250.0 }
+    if !(s.fast_goal_h > 0.0) { s.fast_goal_h = 16.0 }
+    if s.fast.active && s.fast.goal_h <= 0.0 { s.fast.goal_h = s.fast_goal_h }
+    if s.body.weight <= 0.0 { s.body.weight = 70.0 }
+    if s.body.target_weight <= 0.0 { s.body.target_weight = s.body.weight }
+    if s.body.age <= 0.0 { s.body.age = 24.0 }
+    if s.body.height <= 0.0 { s.body.height = 175.0 }
+    if s.body.activity.len() == 0u64 { s.body.activity = "1.55" }
+    if s.body.pace.len() == 0u64 { s.body.pace = "500" }
+    if s.body.goal.len() == 0u64 { s.body.goal = "maintain" }
+    if s.body.sex != "female" { s.body.sex = "male" }
+    if !valid_theme(s.theme) { s.theme = "dark" }
+    if s.goal <= 0.0 { s.goal = 2000.0 }
+    if s.water_goal <= 0.0 { s.water_goal = 8.0 }
+}
+
+fn write_entry(mut w: std.json.Writer, e: Entry) {
+    w.begin_object()
+    w.field_str("id", e.id)
+    w.field_str("name", e.name)
+    w.field_str("ml", e.ml)
+    w.field_str("serving", e.serving)
+    w.field_str("meal", e.meal)
+    w.field_f64("qty", e.qty)
+    w.field_f64("kcal", e.kcal)
+    w.field_f64("p", e.p)
+    w.field_f64("c", e.c)
+    w.field_f64("f", e.f)
+    w.field_f64("fibre", e.fibre)
+    w.field_f64("sugar", e.sugar)
+    w.field_f64("sodium", e.sodium)
+    w.field_u64("tone", e.tone.to_u64())
+    w.field_str("cat", e.cat)
+    w.field_str("glyph", e.glyph)
+    w.end_object()
+}
+
+fn write_food(mut w: std.json.Writer, f: Food) {
+    w.begin_object()
+    w.field_str("id", f.id)
+    w.field_str("name", f.name)
+    w.field_str("ml", f.ml)
+    w.field_str("cat", f.cat)
+    w.field_str("serving", f.serving)
+    if f.grams > 0.0 { w.field_f64("grams", f.grams) }
+    w.field_f64("kcal", f.kcal)
+    w.field_f64("p", f.p)
+    w.field_f64("c", f.c)
+    w.field_f64("f", f.f)
+    w.field_f64("fibre", f.fibre)
+    w.field_f64("sugar", f.sugar)
+    w.field_f64("sodium", f.sodium)
+    w.field_u64("tone", f.tone.to_u64())
+    w.field_str("desc", f.desc)
+    w.field_bool("custom", true)
+    w.end_object()
+}
+
+fn write_daynum_map(mut w: std.json.Writer, name: str, list: Vec<DayNum>) {
+    w.key(name)
+    w.begin_object()
+    for i in 0..list.len() {
+        w.field_f64(list[i].date, list[i].value)
+    }
+    w.end_object()
+}
+
+pub fn state_json(s: State) -> str {
+    let w: std.json.Writer = std.json.Writer.with_capacity(16384u64)
+    w.begin_object()
+    w.field_f64("goal", s.goal)
+    w.field_f64("waterGoal", s.water_goal)
+    w.field_f64("sleepGoalH", s.sleep_goal_h)
+    w.field_str("theme", s.theme)
+    w.field_str("name", s.name)
+    write_daynum_map(mut w, "water", s.water)
+    w.key("logs")
+    w.begin_object()
+    for i in 0..s.logs.len() {
+        let d = s.logs[i]
+        w.key(d.date)
+        w.begin_array()
+        for j in 0..d.entries.len() { write_entry(mut w, d.entries[j]) }
+        w.end_array()
+    }
+    w.end_object()
+    w.key("custom")
+    w.begin_array()
+    for i in 0..s.custom.len() { write_food(mut w, s.custom[i]) }
+    w.end_array()
+    w.key("favs")
+    w.begin_array()
+    for i in 0..s.favs.len() { w.str(s.favs[i]) }
+    w.end_array()
+    w.field_f64("glassMl", s.glass_ml)
+    write_daynum_map(mut w, "history", s.history)
+    w.key("sleep")
+    w.begin_object()
+    for i in 0..s.sleep.len() {
+        let sl = s.sleep[i]
+        w.key(sl.date)
+        w.begin_object()
+        w.field_str("bed", sl.bed)
+        w.field_str("wake", sl.wake)
+        w.field_u64("quality", sl.quality)
+        w.end_object()
+    }
+    w.end_object()
+    w.field_u64("schemaVersion", 2u64)
+    w.field_f64("proteinGoal", s.protein_goal)
+    w.field_f64("carbGoal", s.carb_goal)
+    w.field_f64("fatGoal", s.fat_goal)
+    w.key("body")
+    w.begin_object()
+    w.field_str("sex", s.body.sex)
+    w.field_f64("age", s.body.age)
+    w.field_f64("height", s.body.height)
+    w.field_f64("weight", s.body.weight)
+    w.field_str("activity", s.body.activity)
+    w.field_str("pace", s.body.pace)
+    w.field_str("goal", s.body.goal)
+    w.field_f64("targetWeight", s.body.target_weight)
+    w.end_object()
+    write_daynum_map(mut w, "weights", s.weights)
+    w.key("fast")
+    if s.fast.active {
+        w.begin_object()
+        w.field_f64("start", s.fast.start)
+        w.field_f64("goalH", s.fast.goal_h)
+        w.end_object()
+    } else {
+        w.null()
+    }
+    w.key("fastLog")
+    w.begin_array()
+    for i in 0..s.fast_log.len() {
+        let fl = s.fast_log[i]
+        w.begin_object()
+        w.field_f64("end", fl.end)
+        w.field_f64("hours", fl.hours)
+        w.field_f64("goalH", fl.goal_h)
+        w.end_object()
+    }
+    w.end_array()
+    w.field_f64("fastGoalH", s.fast_goal_h)
+    w.field_f64("lastUpdateCheck", s.last_update_check)
+    w.end_object()
+    w.finish()
+}
+
+pub fn save_state(s: State) -> bool needs { kcal.Host } {
+    save_text(STORAGE_KEY, state_json(s))
+}
+
+/// Parses a backup object (the original export format: full state + `logs`).
+/// Returns `None` when the payload does not look like a KCAL backup.
+pub fn import_backup(raw: str) -> Option<State> {
+    let parsed: Option<std.json.Doc> = try { .Some(std.json.Doc.parse(raw)?) } catch { e => .None }
+    let .Some(doc) = parsed else { return .None }
+    let root = doc.root()
+    if !root.is_object() { return .None }
+    if !has_key(root, "logs") { return .None }
+    // Reuse the loader by writing through the same schema: parse fields directly.
+    let s = State.new()
+    s.date = "2026-01-01"
+    s.goal = jf64(root, "goal", 2000.0)
+    s.water_goal = jf64(root, "waterGoal", 8.0)
+    s.sleep_goal_h = jf64(root, "sleepGoalH", 8.0)
+    s.theme = jstr(root, "theme", "dark")
+    s.name = jstr(root, "name", "")
+    s.glass_ml = jf64(root, "glassMl", 250.0)
+    s.protein_goal = jf64(root, "proteinGoal", 0.0)
+    s.carb_goal = jf64(root, "carbGoal", 0.0)
+    s.fat_goal = jf64(root, "fatGoal", 0.0)
+    s.fast_goal_h = jf64(root, "fastGoalH", 16.0)
+    s.last_update_check = jf64(root, "lastUpdateCheck", 0.0)
+    if root.get("logs") is .Some(logs) {
+        if logs.is_object() {
+            let it: std.json.DocFields = logs.fields()
+            while it.next(logs) is .Some(f) {
+                let key = f.key_str().clone()
+                let day = f.value
+                if day.is_array() {
+                    let entries: Vec<Entry> = []
+                    let eit: std.json.DocElems = day.elems()
+                    while eit.next(day) is .Some(el) {
+                        if el.is_object() { entries.push(parse_entry(el)) }
+                    }
+                    s.logs.push(DayLog { date: key, entries })
+                }
+            }
+        }
+    }
+    if root.get("water") is .Some(m) {
+        if m.is_object() {
+            let it: std.json.DocFields = m.fields()
+            while it.next(m) is .Some(f) {
+                let key = f.key_str().clone()
+                if f.value.as_f64() is .Some(x) { s.water.push(DayNum { date: key, value: x }) }
+                else if f.value.as_i64() is .Some(x) { s.water.push(DayNum { date: key, value: x.to_f64() }) }
+            }
+        }
+    }
+    if root.get("history") is .Some(m) {
+        if m.is_object() {
+            let it: std.json.DocFields = m.fields()
+            while it.next(m) is .Some(f) {
+                let key = f.key_str().clone()
+                if f.value.as_f64() is .Some(x) { s.history.push(DayNum { date: key, value: x }) }
+                else if f.value.as_i64() is .Some(x) { s.history.push(DayNum { date: key, value: x.to_f64() }) }
+            }
+        }
+    }
+    if root.get("weights") is .Some(m) {
+        if m.is_object() {
+            let it: std.json.DocFields = m.fields()
+            while it.next(m) is .Some(f) {
+                let key = f.key_str().clone()
+                if f.value.as_f64() is .Some(x) { s.weights.push(DayNum { date: key, value: x }) }
+                else if f.value.as_i64() is .Some(x) { s.weights.push(DayNum { date: key, value: x.to_f64() }) }
+            }
+        }
+    }
+    if root.get("sleep") is .Some(m) {
+        if m.is_object() {
+            let it: std.json.DocFields = m.fields()
+            while it.next(m) is .Some(f) {
+                let key = f.key_str().clone()
+                if f.value.is_object() { s.sleep.push(parse_sleep(f.value, key)) }
+            }
+        }
+    }
+    if root.get("custom") is .Some(arr) {
+        if arr.is_array() {
+            let it: std.json.DocElems = arr.elems()
+            while it.next(arr) is .Some(el) {
+                if el.is_object() { s.custom.push(parse_food(el, true)) }
+            }
+        }
+    }
+    if root.get("favs") is .Some(arr) {
+        if arr.is_array() {
+            let it: std.json.DocElems = arr.elems()
+            while it.next(arr) is .Some(el) {
+                if el.as_str() is .Some(v) { s.favs.push(v.clone()) }
+            }
+        }
+    }
+    if root.get("fast") is .Some(f) {
+        if f.is_object() {
+            s.fast.active = true
+            s.fast.start = jf64(f, "start", 0.0)
+            s.fast.goal_h = jf64(f, "goalH", s.fast_goal_h)
+        }
+    }
+    if root.get("fastLog") is .Some(arr) {
+        if arr.is_array() {
+            let it: std.json.DocElems = arr.elems()
+            while it.next(arr) is .Some(el) {
+                if el.is_object() {
+                    s.fast_log.push(FastLog {
+                        end: jf64(el, "end", 0.0)
+                        hours: jf64(el, "hours", 0.0)
+                        goal_h: jf64(el, "goalH", 16.0)
+                    })
+                }
+            }
+        }
+    }
+    if root.get("body") is .Some(b) {
+        if b.is_object() {
+            s.body.sex = jstr(b, "sex", "male")
+            s.body.age = jf64(b, "age", 24.0)
+            s.body.height = jf64(b, "height", 175.0)
+            s.body.weight = jf64(b, "weight", 70.0)
+            s.body.activity = jstr(b, "activity", "1.55")
+            s.body.pace = jstr(b, "pace", "500")
+            s.body.goal = jstr(b, "goal", "maintain")
+            s.body.target_weight = jf64(b, "targetWeight", 0.0)
+        }
+    }
+    s.loaded = true
+    normalize(mut s)
+    .Some(s)
+}

@@ -1,0 +1,140 @@
+/// KCAL colour palettes — dark charcoal Midjourney-inspired by default, with four alternates.
+namespace kcal
+
+@derive(Copy)
+pub struct Pal {
+    pub bg: ui.Color = ui.Color.from_rgb(0x0B0B0Du32, 1.0)
+    pub bg2: ui.Color = ui.Color.from_rgb(0x101013u32, 1.0)
+    pub panel: ui.Color = ui.Color.from_rgb(0x151519u32, 1.0)
+    pub panel2: ui.Color = ui.Color.from_rgb(0x1C1C22u32, 1.0)
+    pub line: ui.Color = ui.Color.from_rgb(0x2A2A32u32, 1.0)
+    pub line_hi: ui.Color = ui.Color.from_rgb(0x4A4A58u32, 1.0)
+    pub text: ui.Color = ui.Color.from_rgb(0xF2F2F4u32, 1.0)
+    pub muted: ui.Color = ui.Color.from_rgb(0x9B9BA7u32, 1.0)
+    pub faint: ui.Color = ui.Color.from_rgb(0x646470u32, 1.0)
+    pub accent: ui.Color = ui.Color.from_rgb(0x8B93FFu32, 1.0)
+    pub accent2: ui.Color = ui.Color.from_rgb(0xFFB86Bu32, 1.0)
+    pub on_accent: ui.Color = ui.Color.from_rgb(0x0B0B0Du32, 1.0)
+    pub good: ui.Color = ui.Color.from_rgb(0x65D6A0u32, 1.0)
+    pub warn: ui.Color = ui.Color.from_rgb(0xFFCB6Bu32, 1.0)
+    pub bad: ui.Color = ui.Color.from_rgb(0xFF8080u32, 1.0)
+    pub water: ui.Color = ui.Color.from_rgb(0x5BB8FFu32, 1.0)
+    pub sel_bg: ui.Color = ui.Color.from_rgb(0xF2F2F4u32, 1.0)
+    pub sel_fg: ui.Color = ui.Color.from_rgb(0x0B0B0Du32, 1.0)
+    pub track: ui.Color = ui.Color.from_rgb(0x25252Cu32, 1.0)
+    pub shadow: ui.Color = ui.Color.from_rgb(0x000000u32, 0.5)
+    pub glass: ui.Color = ui.Color.from_rgb(0x1A1A20u32, 1.0)
+}
+
+pub fn pal(theme: str) -> Pal {
+    if theme == "light" {
+        return Pal {
+            bg: ui.Color.from_rgb(0xF5F5F7u32, 1.0)
+            bg2: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+            panel: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+            panel2: ui.Color.from_rgb(0xEFEFF3u32, 1.0)
+            line: ui.Color.from_rgb(0xDFDFE6u32, 1.0)
+            line_hi: ui.Color.from_rgb(0xBDBDC9u32, 1.0)
+            text: ui.Color.from_rgb(0x16161Au32, 1.0)
+            muted: ui.Color.from_rgb(0x5C5C68u32, 1.0)
+            faint: ui.Color.from_rgb(0x8C8C99u32, 1.0)
+            accent: ui.Color.from_rgb(0x545CE4u32, 1.0)
+            accent2: ui.Color.from_rgb(0xD4742Au32, 1.0)
+            on_accent: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+            good: ui.Color.from_rgb(0x1C9664u32, 1.0)
+            warn: ui.Color.from_rgb(0xB4770Cu32, 1.0)
+            bad: ui.Color.from_rgb(0xCF4444u32, 1.0)
+            water: ui.Color.from_rgb(0x268BD2u32, 1.0)
+            sel_bg: ui.Color.from_rgb(0x16161Au32, 1.0)
+            sel_fg: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+            track: ui.Color.from_rgb(0xE3E3EAu32, 1.0)
+            shadow: ui.Color.from_rgb(0x000000u32, 0.12)
+            glass: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        }
+    }
+    if theme == "midnight" {
+        return Pal {
+            bg: ui.Color.from_rgb(0x070B18u32, 1.0)
+            bg2: ui.Color.from_rgb(0x0B1122u32, 1.0)
+            panel: ui.Color.from_rgb(0x101A31u32, 1.0)
+            panel2: ui.Color.from_rgb(0x18243Fu32, 1.0)
+            line: ui.Color.from_rgb(0x263455u32, 1.0)
+            line_hi: ui.Color.from_rgb(0x3D4E7Cu32, 1.0)
+            text: ui.Color.from_rgb(0xEDF2FFu32, 1.0)
+            muted: ui.Color.from_rgb(0x9AA8C7u32, 1.0)
+            faint: ui.Color.from_rgb(0x63719Au32, 1.0)
+            accent: ui.Color.from_rgb(0x7C9BFFu32, 1.0)
+            accent2: ui.Color.from_rgb(0x7FE0D0u32, 1.0)
+            on_accent: ui.Color.from_rgb(0x070B18u32, 1.0)
+            good: ui.Color.from_rgb(0x6FE0B0u32, 1.0)
+            warn: ui.Color.from_rgb(0xFFD37Au32, 1.0)
+            bad: ui.Color.from_rgb(0xFF8B9Au32, 1.0)
+            water: ui.Color.from_rgb(0x66C4FFu32, 1.0)
+            sel_bg: ui.Color.from_rgb(0xEDF2FFu32, 1.0)
+            sel_fg: ui.Color.from_rgb(0x070B18u32, 1.0)
+            track: ui.Color.from_rgb(0x1E2A46u32, 1.0)
+            shadow: ui.Color.from_rgb(0x000000u32, 0.5)
+            glass: ui.Color.from_rgb(0x15213Bu32, 1.0)
+        }
+    }
+    if theme == "forest" {
+        return Pal {
+            bg: ui.Color.from_rgb(0x09100Cu32, 1.0)
+            bg2: ui.Color.from_rgb(0x0D1712u32, 1.0)
+            panel: ui.Color.from_rgb(0x122018u32, 1.0)
+            panel2: ui.Color.from_rgb(0x1A2E22u32, 1.0)
+            line: ui.Color.from_rgb(0x284232u32, 1.0)
+            line_hi: ui.Color.from_rgb(0x3D6449u32, 1.0)
+            text: ui.Color.from_rgb(0xEEF7EFu32, 1.0)
+            muted: ui.Color.from_rgb(0x99B3A1u32, 1.0)
+            faint: ui.Color.from_rgb(0x617E6Au32, 1.0)
+            accent: ui.Color.from_rgb(0x8FD9A0u32, 1.0)
+            accent2: ui.Color.from_rgb(0xF2C879u32, 1.0)
+            on_accent: ui.Color.from_rgb(0x09100Cu32, 1.0)
+            good: ui.Color.from_rgb(0x88DFA0u32, 1.0)
+            warn: ui.Color.from_rgb(0xF4CE7Au32, 1.0)
+            bad: ui.Color.from_rgb(0xF09082u32, 1.0)
+            water: ui.Color.from_rgb(0x7CC8E8u32, 1.0)
+            sel_bg: ui.Color.from_rgb(0xEEF7EFu32, 1.0)
+            sel_fg: ui.Color.from_rgb(0x09100Cu32, 1.0)
+            track: ui.Color.from_rgb(0x1F3528u32, 1.0)
+            shadow: ui.Color.from_rgb(0x000000u32, 0.5)
+            glass: ui.Color.from_rgb(0x172A1Fu32, 1.0)
+        }
+    }
+    if theme == "ember" {
+        return Pal {
+            bg: ui.Color.from_rgb(0x120A08u32, 1.0)
+            bg2: ui.Color.from_rgb(0x1A0E0Bu32, 1.0)
+            panel: ui.Color.from_rgb(0x23130Fu32, 1.0)
+            panel2: ui.Color.from_rgb(0x311B15u32, 1.0)
+            line: ui.Color.from_rgb(0x49291Fu32, 1.0)
+            line_hi: ui.Color.from_rgb(0x6C4031u32, 1.0)
+            text: ui.Color.from_rgb(0xFFF1EAu32, 1.0)
+            muted: ui.Color.from_rgb(0xC2A598u32, 1.0)
+            faint: ui.Color.from_rgb(0x8A6D60u32, 1.0)
+            accent: ui.Color.from_rgb(0xFF956Au32, 1.0)
+            accent2: ui.Color.from_rgb(0xFFD27Au32, 1.0)
+            on_accent: ui.Color.from_rgb(0x120A08u32, 1.0)
+            good: ui.Color.from_rgb(0xA8D98Au32, 1.0)
+            warn: ui.Color.from_rgb(0xFFC66Bu32, 1.0)
+            bad: ui.Color.from_rgb(0xFF7A6Au32, 1.0)
+            water: ui.Color.from_rgb(0x7DBFE0u32, 1.0)
+            sel_bg: ui.Color.from_rgb(0xFFF1EAu32, 1.0)
+            sel_fg: ui.Color.from_rgb(0x120A08u32, 1.0)
+            track: ui.Color.from_rgb(0x3A221Bu32, 1.0)
+            shadow: ui.Color.from_rgb(0x000000u32, 0.5)
+            glass: ui.Color.from_rgb(0x2A1712u32, 1.0)
+        }
+    }
+    // "dark" — default charcoal
+    Pal {}
+}
+
+// Unused constants kept for palette iteration safety.
+pub fn tone_colors(tone: u8) -> (ui.Color, ui.Color, ui.Color) {
+    let a = ui.Color.from_rgb(tone_bg_a(tone), 1.0)
+    let b = ui.Color.from_rgb(tone_bg_b(tone), 1.0)
+    let fg = ui.Color.from_rgb(tone_fg(tone), 1.0)
+    (a, b, fg)
+}

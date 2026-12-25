@@ -1,0 +1,424 @@
+/// Progress: weekly chart, weight and sleep trends, today's balance, achievements and insight.
+namespace kcal
+
+fn chart_vbar(mut v: ui.View<Msg>, p: Pal, key: str, col_w: f32, h: f32, pct: f32, color: ui.Color, top: str, bot: str, hi: bool, has_val: bool) {
+    let t = ui.clamp01(pct)
+    let bw: f32 = if col_w > 42.0 { 32.0 } else if col_w > 14.0 { col_w - 8.0 } else { col_w }
+    let fr = h * t
+    let fh: f32 = if !has_val { 4.0 } else if fr < 8.0 { 8.0 } else { fr }
+    let ink = if has_val { color } else { p.track }
+    v.col(key, ui.Box { w: .Fixed { pt: col_w }, h: .Hug, gap: 6.0, align: .Center }, |mut v| {
+        tx(mut v, "top", top, 10.5, ui.FACE_MEDIUM, if hi { p.text } else { p.muted })
+        v.col("track", ui.Box { w: .Fixed { pt: col_w }, h: .Fixed { pt: h + 6.0 }, align: .Center, justify: .End }, |mut v| {
+            let st = v.style(ui.Style {
+                bg: .Some(ink)
+                radius: 7.0
+                gradient: .Some(ui.Gradient {
+                    from: ink
+                    to: ui.Color.with_alpha(ink, 0.62)
+                    vertical: true
+                })
+                animate: true
+            })
+            v.col("fill", ui.Box { style: st, w: .Fixed { pt: bw }, h: .Fixed { pt: fh } }, |mut _v| {})
+        })
+        tx(mut v, "bot", bot, 10.5, ui.FACE_MEDIUM, if hi { p.accent } else { p.faint })
+    })
+}
+
+fn section_card_s(mut v: ui.View<Msg>, p: Pal, pad: f32) -> ui.StyleId {
+    card_s(mut v, p, 22.0, pad, pad)
+}
+
+fn head_row(mut v: ui.View<Msg>, p: Pal, title: str, meta: str) {
+    v.row("hd", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .SpaceBetween }, |mut v| {
+        tx(mut v, "t", title, 16.0, ui.FACE_SEMIBOLD, p.text)
+        if meta.len() > 0u64 {
+            tx(mut v, "m", meta, 12.0, ui.FACE_MEDIUM, p.muted)
+        }
+    })
+}
+
+fn empty_note(mut v: ui.View<Msg>, p: Pal, text: str) {
+    let st = v.style(ui.Style {
+        bg: .Some(p.panel2)
+        radius: 14.0
+        pad: ui.Insets.xy(14.0, 14.0)
+    })
+    v.col("empty", ui.Box { style: st, w: .Fill, h: .Hug }, |mut v| {
+        txwc(mut v, "e", text, 12.5, ui.FACE_REGULAR, p.muted)
+    })
+}
+
+fn week_chart_card(mut v: ui.View<Msg>, s: App, p: Pal, inner_w: f32, today: str) {
+    let wd = week_dates(today.clone())
+    let goal = s.state.goal
+    let mut_vals: Vec<f64> = []
+    let mut_sum: f64 = 0.0
+    let mut_known: u64 = 0u64
+    let mut_within: u64 = 0u64
+    let mut_max: f64 = 0.0
+    for i in 0..7u64 {
+        let val = day_total(s.state.clone(), today.clone(), wd[i].clone())
+        if val > 0.0 {
+            mut_known += 1u64
+            mut_sum += val
+            if val <= goal * 1.08 { mut_within += 1u64 }
+        }
+        if val > mut_max { mut_max = val }
+        mut_vals.push(val)
+    }
+    let avg = if mut_known > 0u64 { mut_sum / mut_known.to_f64() } else { 0.0 }
+    let meta: str = if mut_known > 0u64 { "avg ${fmt(avg)} kcal" } else { "goal ${fmt(goal)} kcal" }
+    let scale: f64 = if mut_max > goal * 1.25 { mut_max * 1.1 } else { goal * 1.25 }
+    let st = section_card_s(mut v, p, 20.0)
+    v.col("weekcard", ui.Box { style: st, w: .Fill, h: .Hug, gap: 14.0 }, |mut v| {
+        head_row(mut v, p, "Last 7 days", meta)
+        let gap = 6.0
+        let col_w = (inner_w - gap * 6.0) / 7.0
+        v.row("bars", ui.Box { w: .Fill, h: .Hug, gap, align: .End }, |mut v| {
+            for i in 0..7u64 {
+                let val = mut_vals[i]
+                let has = val > 0.0
+                let pct = if scale > 0.0 { (val / scale).to_f32() } else { 0.0 }
+                let col = if !has {
+                    p.track
+                } else if val <= goal * 1.08 {
+                    p.good
+                } else if val <= goal * 1.3 {
+                    p.warn
+                } else {
+                    p.bad
+                }
+                let top: str = if has { fmt(val) } else { "·" }
+                let hi = wd[i] == today
+                chart_vbar(mut v, p, "wb-${i}", col_w, 132.0, pct, col, top, weekday_initial(wd[i].clone()), hi, has)
+            }
+        })
+        let note: str = if mut_known == 0u64 {
+            "No meals logged in the last 7 days yet — today is a lovely place to start."
+        } else if mut_within >= mut_known {
+            "Every logged day landed near your goal. That steadiness is the whole game."
+        } else if mut_within > 0u64 {
+            "${mut_within} of ${mut_known} logged days landed near your ${fmt(goal)} kcal goal. Gentle rhythm beats perfection."
+        } else {
+            "${mut_known} of the last 7 days logged. No guilt — just aim for one balanced plate today."
+        }
+        empty_note(mut v, p, note)
+    })
+}
+
+fn weight_chart_card(mut v: ui.View<Msg>, s: App, p: Pal, inner_w: f32) {
+    let all = sorted_weights(s.state.clone())
+    let total = all.len()
+    let start: u64 = if total > 7u64 { total - 7u64 } else { 0u64 }
+    let count = total - start
+    let mut_min: f64 = 0.0
+    let mut_max: f64 = 0.0
+    let mut_sum: f64 = 0.0
+    for i in 0..count {
+        let val = all[start + i].value
+        if i == 0u64 || val < mut_min { mut_min = val }
+        if i == 0u64 || val > mut_max { mut_max = val }
+        mut_sum += val
+    }
+    let cur: f64 = if count > 0u64 { all[total - 1u64].value } else { s.state.body.weight }
+    let meta: str = if count > 0u64 { "now ${fmt_trim(cur, 1u8)} kg" } else { "no weigh-ins" }
+    let st = section_card_s(mut v, p, 20.0)
+    let mode = s.state.body.goal.clone()
+    let target = s.state.body.target_weight
+    v.col("weightcard", ui.Box { style: st, w: .Fill, h: .Hug, gap: 14.0 }, |mut v| {
+        head_row(mut v, p, "Weight", meta)
+        if count == 0u64 {
+            empty_note(mut v, p, "Log today's weight in You to start the trend. One point is enough — the line grows from there.")
+        } else {
+            let range = mut_max - mut_min
+            let gap = 6.0
+            let col_w = (inner_w - gap * (count - 1u64).to_f32()) / count.to_f64().to_f32()
+            v.row("wbars", ui.Box { w: .Fill, h: .Hug, gap, align: .End }, |mut v| {
+                for i in 0..count {
+                    let d = all[start + i]
+                    let val = d.value
+                    let pct: f32 = if range > 0.02 { ((val - mut_min) / range).to_f32() * 0.68 + 0.28 } else { 0.62 }
+                    let is_last = i + 1u64 == count
+                    let col = if is_last { p.accent2 } else { p.accent }
+                    let top = fmt_trim(val, 1u8)
+                    let bot = "${date_day(d.date.clone())}"
+                    chart_vbar(mut v, p, "wt-${i}", col_w, 112.0, pct, col, top, bot, is_last, true)
+                }
+            })
+            let first = all[start].value
+            let notes: str = if count == 1u64 {
+                "First weigh-in logged at ${fmt_trim(cur, 1u8)} kg. Add another in a day or two to see a trend."
+            } else if cur - first < -0.05 {
+                "Down ${fmt_trim(first - cur, 1u8)} kg over ${count} weigh-ins. Steady wins — keep protein and sleep on your side."
+            } else if cur - first > 0.05 {
+                "Up ${fmt_trim(cur - first, 1u8)} kg over ${count} weigh-ins. One weigh-in isn't a trend — look at the direction, not the day."
+            } else {
+                "Holding steady across ${count} weigh-ins. Consistency is the quiet win."
+            }
+            let mut_m = notes
+            if target > 0.0 && mode == "cut" && cur > target {
+                mut_m.push(" Next stop: ${fmt_trim(target, 1u8)} kg.")
+            } else if target > 0.0 && mode == "bulk" && cur < target {
+                mut_m.push(" Next stop: ${fmt_trim(target, 1u8)} kg.")
+            } else if target > 0.0 && (target - cur).abs() > 0.05 {
+                mut_m.push(" Target: ${fmt_trim(target, 1u8)} kg.")
+            }
+            empty_note(mut v, p, mut_m)
+        }
+    })
+}
+
+fn sleep_chart_card(mut v: ui.View<Msg>, s: App, p: Pal, inner_w: f32, today: str) {
+    let wd = week_dates(today.clone())
+    let goal_h = s.state.sleep_goal_h
+    let goal_m = (goal_h * 60.0).round().to_i64()
+    let mut_mins: [i64; 7] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut_have: [bool; 7] = [false, false, false, false, false, false, false]
+    let mut_sum: i64 = 0i64
+    let mut_known: u64 = 0u64
+    let mut_met: u64 = 0u64
+    let mut_max: i64 = goal_m
+    for i in 0..7u64 {
+        if sleep_get(s.state.clone(), wd[i].clone()) is .Some(rec) {
+            let mins = sleep_minutes(rec.bed.clone(), rec.wake.clone())
+            let m = if mins > 0i64 { mins } else { 0i64 }
+            mut_mins[i] = m
+            mut_have[i] = true
+            mut_sum += m
+            mut_known += 1u64
+            if m >= goal_m { mut_met += 1u64 }
+            if m > mut_max { mut_max = m }
+        }
+    }
+    let avg_h = if mut_known > 0u64 { mut_sum.to_f64() / mut_known.to_f64() / 60.0 } else { 0.0 }
+    let meta: str = if mut_known > 0u64 { "avg ${fmt_trim(avg_h, 1u8)}h · goal ${fmt_trim(goal_h, 0u8)}h" } else { "goal ${fmt_trim(goal_h, 0u8)}h" }
+    let st = section_card_s(mut v, p, 20.0)
+    v.col("sleepcard", ui.Box { style: st, w: .Fill, h: .Hug, gap: 14.0 }, |mut v| {
+        head_row(mut v, p, "Sleep · last 7 nights", meta)
+        if mut_known == 0u64 {
+            empty_note(mut v, p, "Log last night's sleep from Today — even a rough estimate helps spot patterns.")
+        } else {
+            let scale_m: i64 = if mut_max > goal_m { mut_max + 45i64 } else { goal_m + 45i64 }
+            let gap = 6.0
+            let col_w = (inner_w - gap * 6.0) / 7.0
+            v.row("sbars", ui.Box { w: .Fill, h: .Hug, gap, align: .End }, |mut v| {
+                for i in 0..7u64 {
+                    let have = mut_have[i]
+                    let mins = mut_mins[i]
+                    let pct: f32 = if have && scale_m > 0i64 { (mins.to_f64() / scale_m.to_f64()).to_f32() } else { 0.0 }
+                    let col = if !have {
+                        p.track
+                    } else if mins >= goal_m {
+                        p.good
+                    } else {
+                        p.accent
+                    }
+                    let top: str = if have { "${fmt_trim(mins.to_f64() / 60.0, 1u8)}h" } else { "·" }
+                    let hi = wd[i] == today
+                    chart_vbar(mut v, p, "sb-${i}", col_w, 112.0, pct, col, top, weekday_initial(wd[i].clone()), hi, have)
+                }
+            })
+            let note: str = if mut_met >= mut_known {
+                "All ${mut_known} logged nights met your ${fmt_trim(goal_h, 0u8)}h goal. Rest is doing its quiet work."
+            } else if mut_known < 3u64 {
+                "Averaging ${fmt_trim(avg_h, 1u8)}h across ${mut_known} logged night(s) vs a ${fmt_trim(goal_h, 0u8)}h goal. Keep logging to see the pattern."
+            } else {
+                "${mut_met} of ${mut_known} nights met your ${fmt_trim(goal_h, 0u8)}h goal — averaging ${fmt_trim(avg_h, 1u8)}h. An earlier wind-down tonight could close the gap."
+            }
+            empty_note(mut v, p, note)
+        }
+    })
+}
+
+fn balance_card(mut v: ui.View<Msg>, s: App, p: Pal, inner_w: f32, today: str) {
+    let list = entries_on(s.state.clone(), today)
+    let t = totals(list.clone())
+    let mt = macro_targets(s.state.clone())
+    let goal = s.state.goal
+    let st = section_card_s(mut v, p, 20.0)
+    let kpct = if goal > 0.0 { t.kcal / goal } else { 0.0 }
+    v.col("balancecard", ui.Box { style: st, w: .Fill, h: .Hug, gap: 12.0 }, |mut v| {
+        head_row(mut v, p, "Today's balance", "${fmt(kpct * 100.0)}% of goal")
+        v.row("kcalrow", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .End }, |mut v| {
+            tx(mut v, "k", fmt(t.kcal), 26.0, ui.FACE_BOLD, p.text)
+            tx(mut v, "o", "of ${fmt(goal)} kcal", 12.0, ui.FACE_MEDIUM, p.muted)
+        })
+        bar_c(mut v, "kbar", inner_w, kpct.to_f32(), if t.kcal <= goal * 1.08 { p.good } else if t.kcal <= goal * 1.25 { p.warn } else { p.bad }, p.track, 8.0)
+        divider(mut v, p, "baldiv")
+        macro_bar_row(mut v, p, inner_w, "Protein", t.p, mt.p, p.accent)
+        macro_bar_row(mut v, p, inner_w, "Carbs", t.c, mt.c, p.accent2)
+        macro_bar_row(mut v, p, inner_w, "Fat", t.f, mt.f, p.warn)
+        let gap = 8.0
+        let tw = (inner_w - gap * 2.0) / 3.0
+        v.row("micro", ui.Box { w: .Fill, h: .Hug, gap, align: .Start }, |mut v| {
+            micro_stat(mut v, p, "fib", tw, "Fibre", "${fmt(t.fibre)} g")
+            micro_stat(mut v, p, "sug", tw, "Sugar", "${fmt(t.sugar)} g")
+            micro_stat(mut v, p, "sod", tw, "Sodium", "${fmt(t.sodium)} mg")
+        })
+    })
+}
+
+fn macro_bar_row(mut v: ui.View<Msg>, p: Pal, w: f32, label: str, val: f64, target: f64, color: ui.Color) {
+    let pct = if target > 0.0 { (val / target).to_f32() } else { 0.0 }
+    v.col("mb-${label}", ui.Box { w: .Fill, h: .Hug, gap: 5.0 }, |mut v| {
+        v.row("mbr", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .SpaceBetween }, |mut v| {
+            tx(mut v, "l", label, 12.5, ui.FACE_MEDIUM, p.muted)
+            tx(mut v, "v", "${fmt(val)} / ${fmt(target)} g · ${fmt((pct * 100.0).to_f64())}%", 12.0, ui.FACE_MEDIUM, p.text)
+        })
+        bar_c(mut v, "mbb", w, pct, color, p.track, 8.0)
+    })
+}
+
+fn micro_stat(mut v: ui.View<Msg>, p: Pal, key: str, w: f32, label: str, value: str) {
+    let st = v.style(ui.Style { bg: .Some(p.panel2), radius: 12.0, pad: ui.Insets.xy(10.0, 8.0) })
+    v.col(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Hug, gap: 2.0 }, |mut v| {
+        tx(mut v, "l", label, 10.5, ui.FACE_MEDIUM, p.muted)
+        tx(mut v, "v", value, 13.5, ui.FACE_SEMIBOLD, p.text)
+    })
+}
+
+fn achievement_card(mut v: ui.View<Msg>, p: Pal, key: str, idx: u64, icon: str, title: str, desc: str, ok: bool, w: f32) {
+    let st = if ok {
+        v.style(ui.Style {
+            bg: .Some(ui.Color.mix_srgb(p.panel2, p.accent, 0.08))
+            border_w: 1.0
+            border: .Some(ui.Color.mix_srgb(p.line, p.accent, 0.35))
+            radius: 16.0
+            pad: ui.Insets.xy(12.0, 11.0)
+        })
+    } else {
+        v.style(ui.Style {
+            bg: .Some(p.panel)
+            border_w: 1.0
+            border: .Some(p.line)
+            radius: 16.0
+            pad: ui.Insets.xy(12.0, 11.0)
+            opacity: 0.64
+        })
+    }
+    v.row(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Hug, gap: 10.0, align: .Start }, |mut v| {
+        let tone = (idx % 8u64).to_u8()
+        if ok {
+            glyph_tile(mut v, "ic", icon.clone(), tone, 38.0, 12.0, 17.0)
+        } else {
+            let ist = v.style(ui.Style { bg: .Some(p.panel2), radius: 12.0 })
+            v.col("ic", ui.Box { style: ist, w: .Fixed { pt: 38.0 }, h: .Fixed { pt: 38.0 }, align: .Center, justify: .Center }, |mut v| {
+                tx(mut v, "g", icon.clone(), 17.0, ui.FACE_REGULAR, p.faint)
+            })
+        }
+        v.col("txt", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }, |mut v| {
+            txw(mut v, "t", title, 13.0, ui.FACE_SEMIBOLD, if ok { p.text } else { p.muted })
+            txw(mut v, "d", desc, 11.0, ui.FACE_REGULAR, p.muted)
+        })
+    })
+}
+
+fn achievements_card(mut v: ui.View<Msg>, s: App, p: Pal, inner_w: f32, today: str) {
+    let list = achievements(s.state.clone(), today)
+    let total = list.len()
+    let unlocked = achievements_unlocked(list.clone())
+    let pct = if total > 0u64 { unlocked.to_f64() / total.to_f64() } else { 0.0 }
+    let st = section_card_s(mut v, p, 20.0)
+    v.col("achcard", ui.Box { style: st, w: .Fill, h: .Hug, gap: 12.0 }, |mut v| {
+        head_row(mut v, p, "Achievements", "${unlocked} / ${fmt_i(total.to_i64())} unlocked")
+        bar_c(mut v, "achbar", inner_w, pct.to_f32(), p.accent2, p.track, 8.0)
+        if total == 0u64 {
+            empty_note(mut v, p, "Keep logging — achievements unlock as your streak grows.")
+        } else {
+            let cols: u64 = if inner_w >= 760.0 { 3u64 } else if inner_w >= 520.0 { 2u64 } else { 1u64 }
+            let gap = 10.0
+            let cw = (inner_w - gap * (cols - 1u64).to_f32()) / cols.to_f64().to_f32()
+            let nrows = (total + cols - 1u64) / cols
+            for r in 0..nrows {
+                v.row("arow-${r}", ui.Box { w: .Fill, h: .Hug, gap, align: .Start }, |mut v| {
+                    for c in 0..cols {
+                        let idx = r * cols + c
+                        if idx < total {
+                            let a = list[idx]
+                            achievement_card(mut v, p, "ach-${idx}", idx, a.icon.clone(), a.title.clone(), a.desc.clone(), a.ok, cw)
+                        }
+                    }
+                })
+            }
+        }
+    })
+}
+
+fn insight_card(mut v: ui.View<Msg>, s: App, p: Pal, pad: f32, today: str) {
+    let list = entries_on(s.state.clone(), today.clone())
+    let t = totals(list)
+    let ins = progress_insight(s.state.clone(), today, t)
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.mix_srgb(p.panel, p.accent, 0.10))
+        gradient: .Some(ui.Gradient {
+            from: ui.Color.mix_srgb(p.panel, p.accent, 0.12)
+            to: p.panel
+            vertical: true
+        })
+        border_w: 1.0
+        border: .Some(ui.Color.mix_srgb(p.line, p.accent, 0.30))
+        radius: 22.0
+        pad: ui.Insets.all(pad)
+    })
+    v.row("insight", ui.Box { style: st, w: .Fill, h: .Hug, gap: 12.0, align: .Start }, |mut v| {
+        let mark_st = v.style(ui.Style { bg: .Some(p.accent), corners: .Circle })
+        v.col("mark", ui.Box { style: mark_st, w: .Fixed { pt: 34.0 }, h: .Fixed { pt: 34.0 }, align: .Center, justify: .Center }, |mut v| {
+            tx(mut v, "m", "✦", 16.0, ui.FACE_SEMIBOLD, p.on_accent)
+        })
+        v.col("txt", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }, |mut v| {
+            tx(mut v, "k", "INSIGHT", 10.0, ui.FACE_SEMIBOLD, p.accent)
+            txw(mut v, "t", ins.title.clone(), 18.0, ui.FACE_BOLD, p.text)
+            txw(mut v, "x", ins.text.clone(), 13.0, ui.FACE_REGULAR, p.muted)
+        })
+    })
+}
+
+pub fn progress_screen(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32, mobile: bool) {
+    let pad: f32 = if mobile { 16.0 } else { 22.0 }
+    let inner_w = avail - pad * 2.0
+    let today = s.date.clone()
+    let streak = streak_days(s.state.clone(), today.clone())
+    let logged_days = s.state.logs.len()
+    v.col("progress", ui.Box { w: .Fill, h: .Hug, gap: 16.0 }, |mut v| {
+        // small headline strip
+        let hst = v.style(ui.Style {
+            bg: .Some(p.panel)
+            border_w: 1.0
+            border: .Some(p.line)
+            radius: 22.0
+            pad: ui.Insets.xy(pad, 18.0)
+            gradient: .Some(ui.Gradient { from: p.panel, to: ui.Color.mix_srgb(p.panel, p.accent, 0.08), vertical: false })
+        })
+        v.row("phead", ui.Box { style: hst, w: .Fill, h: .Hug, gap: 12.0, align: .Center, justify: .SpaceBetween }, |mut v| {
+            v.col("ph-l", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }, |mut v| {
+                txw(mut v, "k", "പുരോഗതി · OVERVIEW", 10.5, ui.FACE_SEMIBOLD, p.accent)
+                tx(mut v, "t", "Small wins, stacking up", 18.0, ui.FACE_BOLD, p.text)
+                txw(mut v, "s", "Gentle patterns, not guilt trips.", 12.0, ui.FACE_REGULAR, p.muted)
+            })
+            if !mobile {
+                v.row("ph-r", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                    let s1 = pill_s(mut v, p, p.panel2, p.text, 12.0, 12.0, 7.0)
+                    v.text_box("streak", "🔥 ${fmt_i(streak.to_i64())}-day streak", .Hug, .Hug, s1)
+                    let s2 = pill_s(mut v, p, p.panel2, p.muted, 12.0, 12.0, 7.0)
+                    v.text_box("days", "${fmt_i(logged_days.to_i64())} days logged", .Hug, .Hug, s2)
+                })
+            }
+        })
+        if mobile {
+            v.row("ph-m", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                let s1 = pill_s(mut v, p, p.panel, p.text, 12.0, 12.0, 7.0)
+                v.text_box("streak", "🔥 ${fmt_i(streak.to_i64())}-day streak", .Hug, .Hug, s1)
+                let s2 = pill_s(mut v, p, p.panel, p.muted, 12.0, 12.0, 7.0)
+                v.text_box("days", "${fmt_i(logged_days.to_i64())} days logged", .Hug, .Hug, s2)
+            })
+        }
+        week_chart_card(mut v, s.clone(), p, inner_w, today.clone())
+        weight_chart_card(mut v, s.clone(), p, inner_w)
+        sleep_chart_card(mut v, s.clone(), p, inner_w, today.clone())
+        balance_card(mut v, s.clone(), p, inner_w, today.clone())
+        achievements_card(mut v, s.clone(), p, inner_w, today.clone())
+        insight_card(mut v, s.clone(), p, pad, today.clone())
+    })
+}

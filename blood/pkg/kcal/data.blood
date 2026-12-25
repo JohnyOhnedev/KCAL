@@ -1,0 +1,142 @@
+/// Food database, tone palette and category tables for KCAL.
+namespace kcal
+
+pub struct Food {
+    pub id: str = ""
+    pub name: str = ""
+    pub ml: str = ""
+    pub cat: str = ""
+    pub serving: str = ""
+    pub grams: f64 = 0.0
+    pub kcal: f64 = 0.0
+    pub p: f64 = 0.0
+    pub c: f64 = 0.0
+    pub f: f64 = 0.0
+    pub fibre: f64 = 0.0
+    pub tone: u8 = 0u8
+    pub desc: str = ""
+    pub sugar: f64 = 0.0
+    pub sodium: f64 = 0.0
+    pub custom: bool = false
+}
+
+pub const TONE_BG_A: [u32; 8] = [0x2F6B4F, 0xB58336, 0xB5674A, 0x797238, 0x3F7B88, 0x6E5241, 0x755A68, 0x4F5E55]
+pub const TONE_BG_B: [u32; 8] = [0x1A3B2C, 0x6C4818, 0x6B3424, 0x44401D, 0x20424A, 0x3A2A20, 0x3C2C36, 0x29342E]
+pub const TONE_FG: [u32; 8] = [0xEAF4EE, 0xFFF4DC, 0xFFEEE5, 0xF6F1D8, 0xE8F4F6, 0xF4EAE0, 0xF5EAF0, 0xECF1ED]
+
+pub const CATS: [str; 30] = [
+    "All", "Favourites", "Breakfast", "Lunch", "Biriyani", "Arabic", "Snacks", "Drinks",
+    "Dinner", "Indian", "Italian", "Japanese", "Chinese", "Mexican", "American",
+    "Middle Eastern", "Thai", "Korean", "Mediterranean", "European", "African", "Soups",
+    "Seafood", "Healthy", "Fruits", "Desserts", "Bakery", "Salads", "Grill", "Mine",
+]
+
+pub const MEALS: [str; 4] = ["Breakfast", "Lunch", "Evening", "Dinner"]
+
+pub fn parse_f64(s: str) -> f64 {
+    let t = std.text.trim(s)
+    if t.len == 0u64 { return 0.0 }
+    try { std.num.parse_f64_bytes(t)? } catch { e => 0.0 }
+}
+
+pub fn parse_u64(s: str) -> u64 {
+    let t = std.text.trim(s)
+    if t.len == 0u64 { return 0u64 }
+    try { std.num.parse_u64(t)? } catch { e => 0u64 }
+}
+
+pub fn parse_i64(s: str) -> i64 {
+    let t = std.text.trim(s)
+    if t.len == 0u64 { return 0i64 }
+    try { std.num.parse_i64(t)? } catch { e => 0i64 }
+}
+
+pub fn food_from_parts(p: Vec<str>) -> Food {
+    if p.len() < 15u64 { return Food {} }
+    Food {
+        id: p[0u64].clone()
+        name: p[1u64].clone()
+        ml: p[2u64].clone()
+        cat: p[3u64].clone()
+        serving: p[4u64].clone()
+        grams: parse_f64(p[5u64])
+        kcal: parse_f64(p[6u64])
+        p: parse_f64(p[7u64])
+        c: parse_f64(p[8u64])
+        f: parse_f64(p[9u64])
+        fibre: parse_f64(p[10u64])
+        tone: parse_u64(p[11u64]).to_u8()
+        desc: p[12u64].clone()
+        sugar: parse_f64(p[13u64])
+        sodium: parse_f64(p[14u64])
+        custom: false
+    }
+}
+
+pub fn load_foods() -> Vec<Food> needs { kcal.Host } {
+    let bytes = asset_bytes()
+    let text = std.text.from_utf8_lossy(bytes.view_of())
+    let out: Vec<Food> = []
+    for line in std.text.lines(text) {
+        let t = std.text.trim(line)
+        if t.len == 0u64 { continue }
+        let parts = std.text.split(t, "\t")
+        out.push(food_from_parts(parts))
+    }
+    out
+}
+
+pub fn fallback_grams(id: str) -> f64 {
+    if id == "appam" { return 85.0 }
+    if id == "dosa" { return 95.0 }
+    if id == "idli" { return 240.0 }
+    if id == "idiyappam" { return 120.0 }
+    if id == "parotta" { return 85.0 }
+    if id == "pathiri" { return 70.0 }
+    if id == "pazham" { return 130.0 }
+    if id == "pappadam" { return 15.0 }
+    if id == "unnakaya" { return 115.0 }
+    if id == "neyyappam" { return 45.0 }
+    if id == "achappam" { return 35.0 }
+    if id == "kozhukatta" { return 70.0 }
+    if id == "unniappam" { return 70.0 }
+    if id == "elaneer" { return 300.0 }
+    if id == "neermoru" { return 250.0 }
+    if id == "kattan" { return 200.0 }
+    if id == "milktea" { return 180.0 }
+    if id == "chukku" { return 150.0 }
+    0.0
+}
+
+pub fn serving_grams(f: Food) -> f64 {
+    if f.grams > 0.0 { return f.grams }
+    fallback_grams(f.id)
+}
+
+pub fn meal_suggestion(cat: str) -> u8 {
+    if cat == "Breakfast" { return 0u8 }
+    if cat == "Lunch" { return 1u8 }
+    if cat == "Snacks" || cat == "Drinks" { return 2u8 }
+    if cat == "Dinner" { return 3u8 }
+    1u8
+}
+
+pub fn cat_index(name: str) -> u64 {
+    for i in 0..30u64 {
+        if CATS[i] == name { return i }
+    }
+    0u64
+}
+
+pub fn tone_bg_a(tone: u8) -> u32 {
+    let i = if tone.to_u64() < 8u64 { tone.to_u64() } else { 0u64 }
+    TONE_BG_A[i]
+}
+pub fn tone_bg_b(tone: u8) -> u32 {
+    let i = if tone.to_u64() < 8u64 { tone.to_u64() } else { 0u64 }
+    TONE_BG_B[i]
+}
+pub fn tone_fg(tone: u8) -> u32 {
+    let i = if tone.to_u64() < 8u64 { tone.to_u64() } else { 0u64 }
+    TONE_FG[i]
+}

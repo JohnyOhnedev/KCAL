@@ -1,0 +1,15 @@
+Package {
+    name: "kcal"
+    deps: [
+        Dep { name: "ui", source: .Path { path: "../ui" }, allow_ffi: true },
+        Dep { name: "ui.web", source: .Path { path: "../ui/web" } },
+    ]
+    ffi: Ffi {
+        symbols: [
+            "host_*",
+            "open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*",
+        ]
+        common: Link { ld_flags: ["--allow-undefined"] }
+    }
+    batches: [Batch { name: "kcal", include: ["pkg/kcal/*.blood"] }]
+}

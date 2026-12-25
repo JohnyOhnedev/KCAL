@@ -1,0 +1,167 @@
+/// Root shell: mobile-first phone layout, bottom navigation, header, scrolling page and overlays.
+namespace kcal
+
+fn nav_btn_s(mut v: ui.View<Msg>, p: Pal, active: bool, pt: f32) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(if active { p.panel2 } else { p.panel })
+        hover_bg: .Some(if active { p.panel2 } else { p.line })
+        pressed_bg: .Some(p.line)
+        border_w: if active { 1.0 } else { 0.0 }
+        border: .Some(if active { p.line_hi } else { p.panel })
+        hover_border: .Some(if active { p.line_hi } else { p.line })
+        pressed_border: .Some(p.accent)
+        color: .Some(if active { p.text } else { p.muted })
+        hover_color: .Some(p.text)
+        pressed_color: .Some(p.text)
+        font: ui.Font.aligned(pt, if active { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }, ui.TextAlign.Center)
+        text_align: .Some(ui.TextAlign.Center)
+        text_trim: ui.TextTrim.Cap
+        radius: 14.0
+        pad: ui.Insets.xy(4.0, 0.0)
+        animate: true
+    })
+}
+
+fn avatar_button(mut v: ui.View<Msg>, s: App, p: Pal, size: f32) {
+    let nm = std.text.trim(s.state.name.clone())
+    let initial: str = if nm.len() > 0u64 { truncate(nm.clone(), 1u64) } else { "K".clone() }
+    let avst = v.style(ui.Style {
+        gradient: .Some(ui.Gradient { from: p.accent, to: p.accent2, vertical: false })
+        hover_bg: .Some(p.accent)
+        pressed_bg: .Some(p.accent2)
+        corners: .Circle
+        font: ui.Font.aligned(size * 0.38, ui.FACE_BOLD, ui.TextAlign.Center)
+        color: .Some(p.on_accent)
+        hover_color: .Some(p.on_accent)
+        pressed_color: .Some(p.on_accent)
+        text_align: .Some(ui.TextAlign.Center)
+        text_trim: ui.TextTrim.Cap
+        pad: ui.Insets.zero()
+        animate: true
+    })
+    v.button_box("avatar-btn", initial, .Fixed { pt: size }, .Fixed { pt: size }, avst, Msg.Go { view: 3u64 })
+}
+
+fn header_bar(mut v: ui.View<Msg>, s: App, p: Pal) {
+    let view = s.view
+    let kick: str = if view == 0u64 {
+        "TODAY · ${date_long(s.date.clone())}"
+    } else if view == 1u64 {
+        let fc = food_count(s.state.clone(), s.foods.clone())
+        "EXPLORE · ${fmt_i(fc.to_i64())} DISHES"
+    } else if view == 2u64 {
+        "PROGRESS · ${date_long(s.date.clone())}"
+    } else {
+        "PROFILE · PRIVATE TO THIS PHONE"
+    }
+    let title: str = if view == 0u64 {
+        let sa = s.clone()
+        greeting(mut sa)
+    } else if view == 1u64 {
+        "Foods".clone()
+    } else if view == 2u64 {
+        "Progress".clone()
+    } else {
+        "You".clone()
+    }
+    v.row("topbar", ui.Box { w: .Fill, h: .Hug, gap: 12.0, align: .Center, justify: .SpaceBetween, pad: ui.Insets { left: 16.0, right: 16.0, top: 16.0, bottom: 8.0 } }, |mut v| {
+        v.col("tb-l", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }, |mut v| {
+            txw(mut v, "k", kick.clone(), 10.0, ui.FACE_SEMIBOLD, p.accent)
+            txw(mut v, "t", title.clone(), 22.0, ui.FACE_BOLD, p.text)
+        })
+        v.row("tb-r", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+            avatar_button(mut v, s.clone(), p, 42.0)
+        })
+    })
+}
+
+fn page_body(mut v: ui.View<Msg>, s: App, p: Pal, shell_w: f32) {
+    let pad_x: f32 = 14.0
+    let pad_bottom: f32 = 108.0
+    let raw_w: f32 = shell_w - pad_x * 2.0
+    let avail: f32 = if raw_w > 1080.0 { 1080.0 } else if raw_w < 200.0 { 200.0 } else { raw_w }
+    v.scroll("content-scroll", ui.Box { w: .Fill, h: .Fill }, |mut v| {
+        v.col("page-pad", ui.Box { w: .Fill, h: .Hug, pad: ui.Insets { left: pad_x, right: pad_x, top: 4.0, bottom: pad_bottom } }, |mut v| {
+            v.row("page-center", ui.Box { w: .Fill, h: .Hug, justify: .Center }, |mut v| {
+                v.col("page-col", ui.Box { w: .Fill, h: .Hug, max_w: avail }, |mut v| {
+                    let view = s.view
+                    if view == 1u64 {
+                        foods_screen(mut v, s.clone(), p, avail, true)
+                    } else if view == 2u64 {
+                        progress_screen(mut v, s.clone(), p, avail, true)
+                    } else if view >= 3u64 {
+                        you_screen(mut v, s.clone(), p, avail, true)
+                    } else {
+                        today_screen(mut v, s.clone(), p, avail, true)
+                    }
+                })
+            })
+        })
+    })
+}
+
+fn mobile_nav(mut v: ui.View<Msg>, s: App, p: Pal, shell_w: f32) {
+    let nav_w: f32 = if shell_w - 24.0 < 420.0 { shell_w - 24.0 } else { 420.0 }
+    let wrap_st = v.style(ui.Style { overlay: true, blocks_input: false })
+    let card_st = v.style(ui.Style {
+        bg: .Some(ui.Color.mix_srgb(p.bg2, p.panel, 0.35))
+        border_w: 1.0
+        border: .Some(p.line_hi)
+        radius: 24.0
+        shadow_blur: 30.0
+        shadow_dy: 10.0
+        shadow_alpha: 0.36
+        pad: ui.Insets { left: 6.0, right: 6.0, top: 6.0, bottom: 6.0 }
+    })
+    let gap = 4.0
+    let bw = (nav_w - 12.0 - gap * 3.0) / 4.0
+    let labels: [str; 4] = ["🏠 Today", "🍛 Foods", "📈 Progress", "👤 You"]
+    v.col("mobnav-align", ui.Box { style: wrap_st, w: .Fill, h: .Fill, justify: .End, align: .Center, pad: ui.Insets { left: 12.0, right: 12.0, top: 0.0, bottom: 12.0 } }, |mut v| {
+        v.row("mobnav", ui.Box { style: card_st, w: .Fixed { pt: nav_w }, h: .Hug, gap, align: .Center }, |mut v| {
+            for i in 0..4u64 {
+                let on = s.view == i
+                let st = nav_btn_s(mut v, p, on, 11.5)
+                v.button_box("mnav-${i}", labels[i].clone(), .Fixed { pt: bw }, .Fixed { pt: 48.0 }, st, Msg.Go { view: i })
+            }
+        })
+    })
+}
+
+pub fn draw(s: App, mut v: ui.View<Msg>) {
+    let p = pal(s.state.theme.clone())
+    let vw = v.width()
+    let vh = v.height()
+    // KCAL is a phone app: on wide screens keep the same mobile column centred.
+    let wide = vw > 540.0
+    let shell_w: f32 = if wide { 440.0 } else { vw }
+    let root_st = v.style(ui.Style {
+        bg: .Some(p.bg)
+        gradient: .Some(ui.Gradient { from: p.bg2, to: p.bg, vertical: true })
+    })
+    let phone_st = v.style(ui.Style {
+        bg: .Some(p.bg)
+        gradient: .Some(ui.Gradient { from: p.bg2, to: p.bg, vertical: true })
+        border_w: if wide { 1.0 } else { 0.0 }
+        border: .Some(p.line)
+        shadow_blur: if wide { 60.0 } else { 0.0 }
+        shadow_alpha: if wide { 0.45 } else { 0.0 }
+    })
+    v.stack("app", ui.Box { style: root_st, w: .Fill, h: .Fill }, |mut v| {
+        v.col("stage", ui.Box { w: .Fill, h: .Fill, align: .Center }, |mut v| {
+            v.col("phone", ui.Box { style: phone_st, w: .Fixed { pt: shell_w }, h: .Fill }, |mut v| {
+                v.col("main", ui.Box { w: .Fill, h: .Fill }, |mut v| {
+                    header_bar(mut v, s.clone(), p)
+                    page_body(mut v, s.clone(), p, shell_w)
+                })
+            })
+        })
+        mobile_nav(mut v, s.clone(), p, shell_w)
+        draw_overlays(mut v, s.clone(), p, shell_w, vh, true)
+        // Invisible boot hotspot at the surface's top-left corner — the web host taps it once.
+        if !s.booted {
+            let boot_st = v.style(ui.Style { bg: .Some(p.bg) })
+            v.rect("boot", ui.Box { style: boot_st, w: .Fixed { pt: 2.0 }, h: .Fixed { pt: 2.0 } })
+            v.on_click(Msg.Boot)
+        }
+    })
+}

@@ -1,0 +1,444 @@
+/// Today dashboard: calorie ring, macros, quick actions, meal log, water/fast/sleep and coach.
+namespace kcal
+
+pub fn today_screen(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32, mobile: bool) {
+    let today = s.date.clone()
+    let list = today_entries(s.state.clone(), today.clone())
+    let t = totals(list.clone())
+    let mt = macro_targets(s.state.clone())
+    let goal = s.state.goal
+    v.col("today", ui.Box { w: .Fill, h: .Hug, gap: 16.0 }, |mut v| {
+        hero_card(mut v, p, avail, t.clone(), mt, goal, list.len())
+        quick_actions(mut v, s, p, avail)
+        log_card(mut v, s, p, avail, mobile, list.clone(), today.clone())
+        bottom_cards(mut v, s, p, avail)
+        coach_card(mut v, s, p, avail, today.clone(), t.clone(), list.clone())
+    })
+}
+
+fn hero_card(mut v: ui.View<Msg>, p: Pal, avail: f32, t: Totals, mt: MacroTargets, goal: f64, count: u64) {
+    let card_pad: f32 = if avail < 620.0 { 18.0 } else { 26.0 }
+    let inner_w = avail - card_pad * 2.0
+    let hst = v.style(ui.Style {
+        bg: .Some(p.panel)
+        gradient: .Some(ui.Gradient { from: p.panel, to: ui.Color.mix_srgb(p.panel, p.accent, 0.08), vertical: false })
+        border: .Some(p.line)
+        border_w: 1.0
+        radius: 24.0
+        pad: ui.Insets.all(card_pad)
+        shadow_blur: 24.0
+        shadow_dy: 8.0
+        shadow_alpha: 0.16
+    })
+    v.col("hero", ui.Box { style: hst, w: .Fill, h: .Hug }, |mut v| {
+        if inner_w >= 620.0 {
+            v.row("hero-row", ui.Box { w: .Fill, h: .Hug, gap: 26.0, align: .Center }, |mut v| {
+                ring_block(mut v, p, t.kcal, goal, 196.0)
+                macro_block(mut v, p, inner_w - 196.0 - 26.0, t.clone(), mt, goal, count)
+            })
+        } else {
+            v.col("hero-col", ui.Box { w: .Fill, h: .Hug, gap: 20.0, align: .Center }, |mut v| {
+                ring_block(mut v, p, t.kcal, goal, 188.0)
+                macro_block(mut v, p, inner_w, t.clone(), mt, goal, count)
+            })
+        }
+    })
+}
+
+fn ring_block(mut v: ui.View<Msg>, p: Pal, kcal: f64, goal: f64, size: f32) {
+    let ratio = if goal > 0.0 { kcal / goal } else { 0.0 }
+    let lvl = ui.clamp01(ratio.to_f32())
+    let ring_col = if kcal > goal * 1.35 { p.bad } else if kcal > goal * 1.08 { p.warn } else { p.accent }
+    let rem = goal - kcal
+    v.col("ring-wrap", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+        v.stack("ring", ui.Box { w: .Fixed { pt: size }, h: .Fixed { pt: size } }, |mut v| {
+            ring_c(mut v, "ring-line", size, 15.0, lvl, ring_col, p.track)
+            v.col("ring-txt", ui.Box { w: .Fill, h: .Fill, gap: 1.0, align: .Center, justify: .Center }, |mut v| {
+                tx(mut v, "kcal", fmt(kcal), 36.0, ui.FACE_BOLD, p.text)
+                tx(mut v, "of", "of ${fmt(goal)} kcal", 11.5, ui.FACE_MEDIUM, p.muted)
+            })
+        })
+        let rem_txt = if rem >= 0.0 { "${fmt(rem)} kcal left" } else { "${fmt(0.0 - rem)} kcal over" }
+        let pr = if rem >= 0.0 { soft_pill(mut v, p, p.good, p.good, 12.0) } else { soft_pill(mut v, p, p.bad, p.bad, 12.0) }
+        v.text_box("rem", rem_txt, .Hug, .Hug, pr)
+    })
+}
+
+fn macro_block(mut v: ui.View<Msg>, p: Pal, w: f32, t: Totals, mt: MacroTargets, goal: f64, count: u64) {
+    let status: str = if count == 0u64 {
+        "Nothing logged yet"
+    } else if t.kcal <= goal * 1.08 {
+        if t.kcal >= goal * 0.85 { "Right on target" } else { "Room for a little more" }
+    } else if t.kcal <= goal * 1.25 {
+        "A little over goal"
+    } else {
+        "Well over goal"
+    }
+    let scolor = if count == 0u64 {
+        p.muted
+    } else if t.kcal <= goal * 1.08 {
+        if t.kcal >= goal * 0.85 { p.good } else { p.accent }
+    } else if t.kcal <= goal * 1.25 {
+        p.warn
+    } else {
+        p.bad
+    }
+    v.col("macro", ui.Box { w: .Fill, h: .Hug, gap: 12.0 }, |mut v| {
+        v.row("statusrow", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .SpaceBetween }, |mut v| {
+            tx(mut v, "h", "Today's balance", 15.0, ui.FACE_SEMIBOLD, p.text)
+            let sp = soft_pill(mut v, p, scolor, scolor, 11.0)
+            v.text_box("st", status, .Hug, .Hug, sp)
+        })
+        macro_line(mut v, p, w, "Protein", t.p, mt.p, p.accent)
+        macro_line(mut v, p, w, "Carbs", t.c, mt.c, p.accent2)
+        macro_line(mut v, p, w, "Fat", t.f, mt.f, p.warn)
+        let gap = 8.0
+        let tw = (w - gap * 2.0) / 3.0
+        v.row("micro", ui.Box { w: .Fill, h: .Hug, gap, align: .Start }, |mut v| {
+            micro_tile(mut v, p, "fib", tw, "Fibre", "${fmt(t.fibre)} g")
+            micro_tile(mut v, p, "sug", tw, "Sugar", "${fmt(t.sugar)} g")
+            micro_tile(mut v, p, "sod", tw, "Sodium", "${fmt(t.sodium)} mg")
+        })
+    })
+}
+
+fn macro_line(mut v: ui.View<Msg>, p: Pal, w: f32, label: str, val: f64, target: f64, color: ui.Color) {
+    let pct = if target > 0.0 { (val / target).to_f32() } else { 0.0 }
+    let pct_show = pct * 100.0
+    v.col("ml-${label}", ui.Box { w: .Fill, h: .Hug, gap: 5.0 }, |mut v| {
+        v.row("mlr", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .SpaceBetween }, |mut v| {
+            tx(mut v, "l", label, 12.5, ui.FACE_MEDIUM, p.muted)
+            tx(mut v, "v", "${fmt(val)} / ${fmt(target)} g  ·  ${fmt(pct_show.to_f64())}%", 12.0, ui.FACE_MEDIUM, p.text)
+        })
+        bar_c(mut v, "bar", w, pct, color, p.track, 8.0)
+    })
+}
+
+fn micro_tile(mut v: ui.View<Msg>, p: Pal, key: str, w: f32, label: str, value: str) {
+    let st = v.style(ui.Style { bg: .Some(p.panel2), radius: 12.0, pad: ui.Insets.xy(10.0, 8.0) })
+    v.col(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Hug, gap: 2.0 }, |mut v| {
+        tx(mut v, "l", label, 10.5, ui.FACE_MEDIUM, p.muted)
+        tx(mut v, "v", value, 13.5, ui.FACE_SEMIBOLD, p.text)
+    })
+}
+
+fn quick_actions(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32) {
+    let gap = 10.0
+    let cols: u64 = if avail >= 680.0 { 4u64 } else { 2u64 }
+    let bw = (avail - gap * (cols - 1u64).to_f32()) / cols.to_f32()
+    let qst = quick_s(mut v, p)
+    let labels: [str; 4] = ["🔁  Repeat last", "📋  Copy yesterday", "💧  +1 glass water", "😴  Log sleep"]
+    let rows = 4u64 / cols
+    for r in 0..rows {
+        v.row("quick-r${r}", ui.Box { w: .Fill, h: .Hug, gap, align: .Center }, |mut v| {
+            for c in 0..cols {
+                let idx = r * cols + c
+                if idx < 4u64 {
+                    let label = labels[idx].clone()
+                    let msg: Msg = if idx == 0u64 {
+                        Msg.RepeatLast
+                    } else if idx == 1u64 {
+                        Msg.CopyYesterday
+                    } else if idx == 2u64 {
+                        Msg.AddWater { delta: 1i64 }
+                    } else {
+                        Msg.OpenSleep
+                    }
+                    v.button_box("q${idx}", label, .Fixed { pt: bw }, .Fixed { pt: 44.0 }, qst, move msg)
+                }
+            }
+        })
+    }
+}
+
+fn log_card(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32, mobile: bool, list: Vec<Entry>, today: str) {
+    let pad: f32 = if mobile { 16.0 } else { 20.0 }
+    let st = card_s(mut v, p, 22.0, pad, pad)
+    let water = water_get(s.state.clone(), today.clone())
+    v.col("log", ui.Box { style: st, w: .Fill, h: .Hug, gap: 10.0 }, |mut v| {
+        v.row("log-head", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .SpaceBetween }, |mut v| {
+            v.row("lh-l", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                tx(mut v, "t", "Today's log", 16.0, ui.FACE_SEMIBOLD, p.text)
+                let cp = soft_pill(mut v, p, p.muted, p.muted, 11.0)
+                v.text_box("cnt", "${fmt_i(list.len().to_i64())} items", .Hug, .Hug, cp)
+            })
+            if list.len() > 0u64 || water > 0.0 {
+                btn_pt(mut v, p, "clear", "Clear day", 3, 11.5, Msg.ResetToday)
+            }
+        })
+        if list.len() == 0u64 {
+            v.col("empty", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, pad: ui.Insets.xy(0.0, 12.0) }, |mut v| {
+                let ico = v.style(ui.Style { bg: .Some(p.panel2), corners: .Circle })
+                v.col("ico", ui.Box { style: ico, w: .Fixed { pt: 58.0 }, h: .Fixed { pt: 58.0 }, align: .Center, justify: .Center }, |mut v| {
+                    tx(mut v, "e", "🍽", 24.0, ui.FACE_REGULAR, p.text)
+                })
+                tx(mut v, "et", "A blank plate — for now", 15.5, ui.FACE_SEMIBOLD, p.text)
+                txwc(mut v, "es", "Search 1,700+ Kerala and world dishes, or save your own recipe in seconds.", 12.5, ui.FACE_REGULAR, p.muted)
+                v.row("eb", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                    btn(mut v, p, "browse", "Browse foods", 0, Msg.Go { view: 1u64 })
+                    btn(mut v, p, "custom", "Add custom food", 1, Msg.OpenCustom)
+                })
+            })
+        } else {
+            for m in 0..4u64 {
+                let meal = MEALS[m].clone()
+                let mcount: u64 = 0u64
+                let mkcal: f64 = 0.0
+                for i in 0..list.len() {
+                    if list[i].meal == meal {
+                        mcount += 1u64
+                        mkcal += list[i].kcal * list[i].qty
+                    }
+                }
+                if mcount > 0u64 {
+                    v.row("mh-${m}", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, pad: ui.Insets { left: 0.0, right: 0.0, top: 6.0, bottom: 0.0 } }, |mut v| {
+                        let dst = v.style(ui.Style { bg: .Some(p.accent), corners: .Circle })
+                        v.spacer_styled("d", .Fixed { pt: 7.0 }, .Fixed { pt: 7.0 }, dst)
+                        tx(mut v, "mn", meal.clone(), 12.5, ui.FACE_SEMIBOLD, p.muted)
+                        v.spacer("sp", .Fill, .Fixed { pt: 1.0 })
+                        tx(mut v, "mk", "${fmt(mkcal)} kcal", 11.5, ui.FACE_MEDIUM, p.faint)
+                    })
+                    for i in 0..list.len() {
+                        let e = list[i].clone()
+                        if e.meal == meal {
+                            entry_row(mut v, p, e, i, today.clone())
+                        }
+                    }
+                }
+            }
+        }
+    })
+}
+
+fn entry_row(mut v: ui.View<Msg>, p: Pal, e: Entry, idx: u64, today: str) {
+    v.row("er-${idx}", ui.Box { w: .Fill, h: .Hug, gap: 12.0, align: .Center }, |mut v| {
+        glyph_tile(mut v, "gt", e.glyph.clone(), e.tone, 42.0, 12.0, 17.0)
+        v.col("mid", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }, |mut v| {
+            txw(mut v, "nm", e.name.clone(), 14.0, ui.FACE_SEMIBOLD, p.text)
+            let sub: str = ""
+            if e.qty != 1.0 {
+                sub.push(fmt_trim(e.qty, 2u8))
+                sub.push(" × ")
+            }
+            sub.push(e.serving.clone())
+            txw(mut v, "sub", sub, 11.5, ui.FACE_REGULAR, p.muted)
+        })
+        v.col("rt", ui.Box { w: .Hug, h: .Hug, gap: 2.0, align: .End }, |mut v| {
+            tx(mut v, "kc", "${fmt(e.kcal * e.qty)} kcal", 13.5, ui.FACE_SEMIBOLD, p.text)
+            tx(mut v, "mc", "P ${fmt(e.p * e.qty)} · C ${fmt(e.c * e.qty)} · F ${fmt(e.f * e.qty)}", 10.5, ui.FACE_REGULAR, p.muted)
+        })
+        btn_box(mut v, p, "del-${idx}", "✕", 30.0, 30.0, 3, 12.0, Msg.DeleteEntry { date: today.clone(), index: idx })
+    })
+}
+
+fn bottom_cards(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32) {
+    let gap = 14.0
+    let stack = avail < 820.0
+    let cw = if stack { avail } else { (avail - gap * 2.0) / 3.0 }
+    if stack {
+        v.col("btm", ui.Box { w: .Fill, h: .Hug, gap }, |mut v| {
+            water_card(mut v, s.clone(), p, cw)
+            fast_card(mut v, s.clone(), p, cw)
+            sleep_card(mut v, s.clone(), p, cw)
+        })
+    } else {
+        v.row("btm", ui.Box { w: .Fill, h: .Hug, gap, align: .Start }, |mut v| {
+            water_card(mut v, s.clone(), p, cw)
+            fast_card(mut v, s.clone(), p, cw)
+            sleep_card(mut v, s.clone(), p, cw)
+        })
+    }
+}
+
+fn water_card(mut v: ui.View<Msg>, s: App, p: Pal, cw: f32) {
+    let pad = 18.0
+    let inner_w = cw - pad * 2.0
+    let st = card_s(mut v, p, 20.0, pad, pad)
+    let glasses = water_get(s.state.clone(), s.date.clone())
+    let goal_g = s.state.water_goal
+    let gm = if s.state.glass_ml > 0.0 { s.state.glass_ml } else { 250.0 }
+    let ml = glasses * gm
+    let goal_ml = goal_g * gm
+    let pct = if goal_g > 0.0 { (glasses / goal_g).to_f32() } else { 0.0 }
+    v.col("water", ui.Box { style: st, w: .Fixed { pt: cw }, h: .Hug, gap: 12.0 }, |mut v| {
+        v.row("wh", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .SpaceBetween }, |mut v| {
+            tx(mut v, "t", "💧  Water", 15.0, ui.FACE_SEMIBOLD, p.text)
+            tx(mut v, "c", "${fmt(glasses)} / ${fmt(goal_g)} glasses", 12.0, ui.FACE_MEDIUM, p.muted)
+        })
+        v.row("wv", ui.Box { w: .Fill, h: .Hug, gap: 6.0, align: .End }, |mut v| {
+            tx(mut v, "big", "${fmt(ml)} ml", 26.0, ui.FACE_BOLD, p.text)
+            tx(mut v, "of", "of ${fmt(goal_ml)} ml", 12.0, ui.FACE_REGULAR, p.muted)
+        })
+        bar_c(mut v, "wbar", inner_w, pct, p.water, p.track, 8.0)
+        let n = clamp_u(goal_g.round().to_u64(), 1u64, 14u64)
+        let gap = 5.0
+        let dw = (inner_w - gap * (n - 1u64).to_f32()) / n.to_f32()
+        let d_use = if dw < 6.0 { 6.0 } else { dw }
+        v.row("wgl", ui.Box { w: .Fill, h: .Hug, gap, align: .Center }, |mut v| {
+            for g in 0..n {
+                let filled = g.to_f64() < glasses
+                let c = if filled { p.water } else { p.track }
+                let gs = v.style(ui.Style { bg: .Some(c), radius: 6.0 })
+                v.col("g${g}", ui.Box { style: gs, w: .Fixed { pt: d_use }, h: .Fixed { pt: 22.0 } }, |mut _v| {})
+            }
+        })
+        v.row("wctl", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+            btn_box(mut v, p, "wm", "−", 38.0, 38.0, 2, 18.0, Msg.AddWater { delta: -1i64 })
+            v.col("wt", ui.Box { w: .Fill, h: .Hug, gap: 1.0, align: .Center }, |mut v| {
+                let msg: str = if glasses >= goal_g { "Goal reached — നല്ലത്!" } else { "Tap + for a glass" }
+                let col = if glasses >= goal_g { p.good } else { p.muted }
+                tx(mut v, "m", msg, 12.0, ui.FACE_MEDIUM, col)
+                tx(mut v, "s", "1 glass = ${fmt_trim(gm, 0u8)} ml", 10.5, ui.FACE_REGULAR, p.faint)
+            })
+            btn_box(mut v, p, "wp", "+", 38.0, 38.0, 0, 18.0, Msg.AddWater { delta: 1i64 })
+        })
+    })
+}
+
+fn fast_card(mut v: ui.View<Msg>, s: App, p: Pal, cw: f32) {
+    let pad = 18.0
+    let inner_w = cw - pad * 2.0
+    let st = card_s(mut v, p, 20.0, pad, pad)
+    let active = fast_has_active(s.state.clone())
+    v.col("fast", ui.Box { style: st, w: .Fixed { pt: cw }, h: .Hug, gap: 10.0 }, |mut v| {
+        v.row("fh", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .SpaceBetween }, |mut v| {
+            tx(mut v, "t", "⏱  Fasting", 15.0, ui.FACE_SEMIBOLD, p.text)
+            if active {
+                let lp = soft_pill(mut v, p, p.accent, p.accent, 10.0)
+                v.text_box("live", "LIVE", .Hug, .Hug, lp)
+            } else {
+                tx(mut v, "g", "Goal ${fmt_trim(s.state.fast_goal_h, 0u8)}h", 12.0, ui.FACE_MEDIUM, p.muted)
+            }
+        })
+        if active {
+            let elapsed = fast_elapsed_secs(s.state.clone(), s.now_ms)
+            let goal_secs = (s.state.fast.goal_h * 3600.0).round().to_i64()
+            let secs = if elapsed > 0i64 { elapsed } else { 0i64 }
+            let pct = if goal_secs > 0i64 { (secs.to_f64() / goal_secs.to_f64()).to_f32() } else { 0.0 }
+            let rem = goal_secs - secs
+            v.col("fa", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }, |mut v| {
+                tx(mut v, "el", fmt_elapsed(secs), 28.0, ui.FACE_BOLD, p.text)
+                let sub: str = if rem > 0i64 { "${fmt_left_hm(rem)} left · goal ${fmt_trim(s.state.fast.goal_h, 0u8)}h" } else { "Goal reached — finish whenever you're ready" }
+                txw(mut v, "rem", sub, 12.0, ui.FACE_MEDIUM, if rem > 0i64 { p.muted } else { p.good })
+            })
+            bar_c(mut v, "fbar", inner_w, pct, if pct >= 1.0 { p.good } else { p.accent }, p.track, 8.0)
+        } else {
+            v.col("fi", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }, |mut v| {
+                let last: str = if s.state.fast_log.len() > 0u64 { "Last fast: ${fmt_trim(s.state.fast_log[0u64].hours, 1u8)} hours" } else { "No fasts logged yet" }
+                tx(mut v, "rd", "Ready when you are", 20.0, ui.FACE_BOLD, p.text)
+                tx(mut v, "ls", last, 12.0, ui.FACE_MEDIUM, p.muted)
+            })
+        }
+        let goals: [f64; 6] = [12.0, 14.0, 16.0, 18.0, 20.0, 24.0]
+        let gap = 5.0
+        let chip_w = (inner_w - gap * 5.0) / 6.0
+        v.row("fg", ui.Box { w: .Fill, h: .Hug, gap, align: .Center }, |mut v| {
+            for i in 0..6u64 {
+                let gv = goals[i]
+                let on = (s.state.fast_goal_h - gv).abs() < 0.5
+                let cs = chip_style(mut v, p, on, 11.0)
+                v.button_box("fgh${i}", "${fmt_trim(gv, 0u8)}h", .Fixed { pt: chip_w }, .Fixed { pt: 30.0 }, cs, Msg.SetFastGoal { hours: gv })
+            }
+        })
+        if active {
+            btn_fill(mut v, p, "ftog", "End fast & log", 40.0, 3, Msg.ToggleFast)
+        } else {
+            btn_fill(mut v, p, "ftog", "Start fast", 40.0, 0, Msg.ToggleFast)
+        }
+    })
+}
+
+fn sleep_card(mut v: ui.View<Msg>, s: App, p: Pal, cw: f32) {
+    let pad = 18.0
+    let inner_w = cw - pad * 2.0
+    let st = card_s(mut v, p, 20.0, pad, pad)
+    let goal_h = s.state.sleep_goal_h
+    let goal_m = (goal_h * 60.0).round().to_i64()
+    let sl = sleep_get(s.state.clone(), s.date.clone())
+    let has_sl = if sl is .Some(_) { true } else { false }
+    v.col("sleep", ui.Box { style: st, w: .Fixed { pt: cw }, h: .Hug, gap: 10.0 }, |mut v| {
+        v.row("sh", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .SpaceBetween }, |mut v| {
+            tx(mut v, "t", "😴  Sleep", 15.0, ui.FACE_SEMIBOLD, p.text)
+            tx(mut v, "g", "Goal ${fmt_trim(goal_h, 0u8)}h", 12.0, ui.FACE_MEDIUM, p.muted)
+        })
+        if sl is .Some(rec) {
+            let mins = sleep_minutes(rec.bed, rec.wake)
+            let pct = if goal_m > 0i64 { (mins.to_f64() / goal_m.to_f64()).to_f32() } else { 0.0 }
+            v.col("sa", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }, |mut v| {
+                tx(mut v, "dur", fmt_dur(mins), 28.0, ui.FACE_BOLD, p.text)
+                txw(mut v, "sub", "${rec.bed} → ${rec.wake} · ${quality_label(rec.quality)}", 12.0, ui.FACE_MEDIUM, p.muted)
+            })
+            bar_c(mut v, "sbar", inner_w, pct, if mins >= goal_m { p.good } else { p.accent }, p.track, 8.0)
+        } else {
+            v.col("se", ui.Box { w: .Fill, h: .Hug, gap: 3.0, pad: ui.Insets.xy(0.0, 6.0) }, |mut v| {
+                tx(mut v, "n", "No sleep logged", 20.0, ui.FACE_BOLD, p.text)
+                tx(mut v, "s", "How did last night go?", 12.0, ui.FACE_MEDIUM, p.muted)
+            })
+        }
+        btn_fill(mut v, p, "sbtn", if has_sl { "Edit sleep" } else { "Log sleep" }, 40.0, 2, Msg.OpenSleep)
+    })
+}
+
+fn coach_card(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32, today: str, t: Totals, list: Vec<Entry>) {
+    let pad: f32 = if avail < 620.0 { 18.0 } else { 24.0 }
+    let inner_w = avail - pad * 2.0
+    let m = motivation(s.state.clone(), today.clone(), t.clone(), list.clone())
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.mix_srgb(p.panel, p.accent, 0.10))
+        gradient: .Some(ui.Gradient { from: ui.Color.mix_srgb(p.panel, p.accent, 0.10), to: p.panel, vertical: true })
+        border: .Some(ui.Color.mix_srgb(p.line, p.accent, 0.28))
+        border_w: 1.0
+        radius: 22.0
+        pad: ui.Insets.all(pad)
+    })
+    v.col("coach", ui.Box { style: st, w: .Fill, h: .Hug, gap: 10.0 }, |mut v| {
+        v.row("ch", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+            tx(mut v, "t", "🧭  Today's coach", 12.5, ui.FACE_SEMIBOLD, p.accent)
+            let np = soft_pill(mut v, p, p.accent, p.accent, 10.5)
+            v.text_box("n", "PERSONALISED", .Hug, .Hug, np)
+        })
+        txw(mut v, "ct", m.title.clone(), 20.0, ui.FACE_BOLD, p.text)
+        txw(mut v, "cx", m.text.clone(), 13.0, ui.FACE_REGULAR, p.muted)
+        let count = m.badges.len()
+        if count > 0u64 {
+            let cols: u64 = if inner_w >= 680.0 { 3u64 } else { 2u64 }
+            let gap = 8.0
+            let bw = (inner_w - gap * (cols - 1u64).to_f32()) / cols.to_f32()
+            let nrows = (count + cols - 1u64) / cols
+            for r in 0..nrows {
+                v.row("br${r}", ui.Box { w: .Fill, h: .Hug, gap, align: .Start }, |mut v| {
+                    for c in 0..cols {
+                        let idx = r * cols + c
+                        if idx < count {
+                            let blabel = m.badges[idx].label.clone()
+                            let bgood = m.badges[idx].good
+                            let bc = if bgood { p.good } else { p.warn }
+                            let bs = v.style(ui.Style {
+                                bg: .Some(ui.Color.mix_srgb(p.panel2, bc, 0.14))
+                                border_w: 1.0
+                                border: .Some(ui.Color.mix_srgb(p.line, bc, 0.30))
+                                radius: 999.0
+                                pad: ui.Insets.xy(10.0, 6.0)
+                            })
+                            v.row("b${idx}", ui.Box { style: bs, w: .Fixed { pt: bw }, h: .Hug, gap: 6.0, align: .Center }, |mut v| {
+                                dot_c(mut v, bc, 6.0)
+                                tx(mut v, "bl", truncate(blabel, 20u64), 11.5, ui.FACE_MEDIUM, bc)
+                            })
+                        }
+                    }
+                })
+            }
+        }
+        if m.tip.len() > 0u64 {
+            let tst = v.style(ui.Style {
+                bg: .Some(ui.Color.mix_srgb(p.panel2, p.bg, 0.25))
+                radius: 14.0
+                pad: ui.Insets.all(12.0)
+            })
+            v.col("tip", ui.Box { style: tst, w: .Fill, h: .Hug, gap: 4.0 }, |mut v| {
+                tx(mut v, "tl", "TOMORROW'S NUDGE", 9.5, ui.FACE_SEMIBOLD, p.accent)
+                txw(mut v, "tt", m.tip.clone(), 12.5, ui.FACE_REGULAR, p.text)
+            })
+        }
+    })
+}

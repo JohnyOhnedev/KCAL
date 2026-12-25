@@ -1,0 +1,912 @@
+/// KCAL domain state, calculations, achievements and coach.
+namespace kcal
+
+pub struct Entry {
+    pub id: str = ""
+    pub name: str = ""
+    pub ml: str = ""
+    pub serving: str = ""
+    pub meal: str = "Lunch"
+    pub qty: f64 = 1.0
+    pub kcal: f64 = 0.0
+    pub p: f64 = 0.0
+    pub c: f64 = 0.0
+    pub f: f64 = 0.0
+    pub fibre: f64 = 0.0
+    pub sugar: f64 = 0.0
+    pub sodium: f64 = 0.0
+    pub tone: u8 = 0u8
+    pub cat: str = ""
+    pub glyph: str = ""
+}
+
+pub struct Body {
+    pub sex: str = "male"
+    pub age: f64 = 24.0
+    pub height: f64 = 175.0
+    pub weight: f64 = 70.0
+    pub target_weight: f64 = 70.0
+    pub activity: str = "1.55"
+    pub pace: str = "500"
+    pub goal: str = "maintain"
+}
+
+pub struct DayLog { pub date: str = "", pub entries: Vec<Entry> = [] }
+pub struct DayNum { pub date: str = "", pub value: f64 = 0.0 }
+pub struct DaySleep { pub date: str = "", pub bed: str = "22:30", pub wake: str = "06:30", pub quality: u64 = 3u64 }
+pub struct FastLog { pub end: f64 = 0.0, pub hours: f64 = 0.0, pub goal_h: f64 = 16.0 }
+pub struct Fast {
+    pub active: bool = false
+    pub start: f64 = 0.0
+    pub goal_h: f64 = 16.0
+}
+
+pub struct State {
+    pub loaded: bool = false
+    pub date: str = "2026-01-01"
+    pub name: str = ""
+    pub theme: str = "dark"
+    pub goal: f64 = 2000.0
+    pub protein_goal: f64 = 0.0
+    pub carb_goal: f64 = 0.0
+    pub fat_goal: f64 = 0.0
+    pub water_goal: f64 = 8.0
+    pub glass_ml: f64 = 250.0
+    pub sleep_goal_h: f64 = 8.0
+    pub fast_goal_h: f64 = 16.0
+    pub logs: Vec<DayLog> = []
+    pub water: Vec<DayNum> = []
+    pub sleep: Vec<DaySleep> = []
+    pub weights: Vec<DayNum> = []
+    pub custom: Vec<Food> = []
+    pub favs: Vec<str> = []
+    pub body: Body = Body {}
+    pub fast: Fast = Fast {}
+    pub fast_log: Vec<FastLog> = []
+    pub history: Vec<DayNum> = []
+    pub last_update_check: f64 = 0.0
+}
+
+pub struct Totals {
+    pub kcal: f64 = 0.0
+    pub p: f64 = 0.0
+    pub c: f64 = 0.0
+    pub f: f64 = 0.0
+    pub fibre: f64 = 0.0
+    pub sugar: f64 = 0.0
+    pub sodium: f64 = 0.0
+}
+
+pub struct MacroTargets { pub p: f64 = 0.0, pub c: f64 = 0.0, pub f: f64 = 0.0 }
+pub struct Badge { pub label: str = "", pub good: bool = true }
+pub struct Motivation { pub title: str = "", pub text: str = "", pub tip: str = "", pub badges: Vec<Badge> = [] }
+pub struct Insight { pub title: str = "", pub text: str = "" }
+pub struct Achievement { pub icon: str = "", pub title: str = "", pub desc: str = "", pub ok: bool = false }
+
+pub struct Plan {
+    pub sex: str = "male"
+    pub age: f64 = 24.0
+    pub h: f64 = 175.0
+    pub w: f64 = 70.0
+    pub mult: f64 = 1.55
+    pub pace: f64 = 500.0
+    pub surplus: f64 = 300.0
+    pub floor: f64 = 1500.0
+    pub clamped: bool = false
+    pub bmr: f64 = 0.0
+    pub tdee: f64 = 0.0
+    pub cut: f64 = 0.0
+    pub bulk: f64 = 0.0
+    pub target: f64 = 0.0
+    pub protein: f64 = 0.0
+    pub carb: f64 = 0.0
+    pub fat: f64 = 0.0
+    pub per_kg: f64 = 1.6
+    pub water_ml: f64 = 0.0
+    pub glasses: f64 = 8.0
+    pub target_w: f64 = 70.0
+    pub weekly_rate: f64 = 0.0
+    pub eta_weeks: f64 = 0.0
+    pub has_eta: bool = false
+}
+
+pub fn State.new() -> State { State {} }
+
+pub fn vec_has_str(v: Vec<str>, s: str) -> bool {
+    for i in 0..v.len() {
+        if v[i] == s { return true }
+    }
+    false
+}
+
+pub fn vec_has_id(v: Vec<str>, s: str) -> bool { vec_has_str(v, s) }
+
+pub fn remove_str(mut v: Vec<str>, s: str) -> bool {
+    let out: Vec<str> = []
+    let found = false
+    for i in 0..v.len() {
+        if v[i] == s { found = true } else { out.push(v[i].clone()) }
+    }
+    v = out
+    found
+}
+
+// ---- day lookups -----------------------------------------------------------
+
+pub fn day_log_index(s: State, date: str) -> Option<u64> {
+    for i in 0..s.logs.len() {
+        if s.logs[i].date == date { return .Some(i) }
+    }
+    .None
+}
+
+pub fn entries_on(s: State, date: str) -> Vec<Entry> {
+    let out: Vec<Entry> = []
+    if day_log_index(s, date) is .Some(i) {
+        let d = s.logs[i]
+        for j in 0..d.entries.len() { out.push(d.entries[j].clone()) }
+    }
+    out
+}
+
+pub fn today_entries(s: State, today: str) -> Vec<Entry> { entries_on(s, today) }
+
+pub fn add_entry(mut s: State, date: str, e: Entry) {
+    if day_log_index(s, date) is .Some(i) {
+        s.logs[i].entries.push(e.clone())
+    } else {
+        let v: Vec<Entry> = []
+        v.push(e.clone())
+        s.logs.push(DayLog { date: date.clone(), entries: move v })
+    }
+}
+
+pub fn remove_entry_at(mut s: State, date: str, at: u64) {
+    if day_log_index(s, date) is .Some(i) {
+        let d = s.logs[i]
+        if at < d.entries.len() {
+            let out: Vec<Entry> = []
+            for j in 0..d.entries.len() {
+                if j != at { out.push(d.entries[j].clone()) }
+            }
+            s.logs[i].entries = move out
+        }
+    }
+}
+
+pub fn clear_day(mut s: State, date: str) {
+    if day_log_index(s, date) is .Some(i) { s.logs[i].entries = [] }
+}
+
+pub fn num_get(v: Vec<DayNum>, date: str) -> f64 {
+    for i in 0..v.len() {
+        if v[i].date == date { return v[i].value }
+    }
+    0.0
+}
+
+pub fn num_has(v: Vec<DayNum>, date: str) -> bool {
+    for i in 0..v.len() {
+        if v[i].date == date { return true }
+    }
+    false
+}
+
+pub fn num_set(mut v: Vec<DayNum>, date: str, value: f64) {
+    for i in 0..v.len() {
+        if v[i].date == date {
+            v[i].value = value
+            return
+        }
+    }
+    v.push(DayNum { date: date.clone(), value })
+}
+
+pub fn water_get(s: State, date: str) -> f64 { num_get(s.water, date) }
+pub fn weight_get(s: State, date: str) -> f64 { num_get(s.weights, date) }
+pub fn history_get(s: State, date: str) -> f64 { num_get(s.history, date) }
+
+pub fn water_set(mut s: State, date: str, glasses: f64) {
+    let g = clamp_f(glasses, 0.0, 20.0)
+    num_set(mut s.water, date, g)
+}
+
+pub fn weight_set(mut s: State, date: str, kg: f64) {
+    if kg <= 0.0 { return }
+    num_set(mut s.weights, date, kg)
+    s.body.weight = kg
+}
+
+pub fn sleep_get(s: State, date: str) -> Option<DaySleep> {
+    for i in 0..s.sleep.len() {
+        if s.sleep[i].date == date { return .Some(s.sleep[i].clone()) }
+    }
+    .None
+}
+
+pub fn sleep_set(mut s: State, date: str, bed: str, wake: str, quality: u64) {
+    let q = if quality < 1u64 { 1u64 } else if quality > 5u64 { 5u64 } else { quality }
+    for i in 0..s.sleep.len() {
+        if s.sleep[i].date == date {
+            s.sleep[i].bed = bed.clone()
+            s.sleep[i].wake = wake.clone()
+            s.sleep[i].quality = q
+            return
+        }
+    }
+    s.sleep.push(DaySleep { date: date.clone(), bed: bed.clone(), wake: wake.clone(), quality: q })
+}
+
+// ---- totals and macros -----------------------------------------------------
+
+pub fn totals(entries: Vec<Entry>) -> Totals {
+    let t = Totals {}
+    for i in 0..entries.len() {
+        let e = entries[i]
+        let q = e.qty
+        t.kcal += e.kcal * q
+        t.p += e.p * q
+        t.c += e.c * q
+        t.f += e.f * q
+        t.fibre += e.fibre * q
+        t.sugar += e.sugar * q
+        t.sodium += e.sodium * q
+    }
+    t
+}
+
+pub fn macro_targets(s: State) -> MacroTargets {
+    MacroTargets {
+        p: if s.protein_goal > 0.0 { s.protein_goal } else { (s.goal * 0.18 / 4.0).round() }
+        c: if s.carb_goal > 0.0 { s.carb_goal } else { (s.goal * 0.50 / 4.0).round() }
+        f: if s.fat_goal > 0.0 { s.fat_goal } else { (s.goal * 0.32 / 9.0).round() }
+    }
+}
+
+pub fn day_totals(s: State, today: str, date: str) -> Totals {
+    if date == today { return totals(entries_on(s, date)) }
+    let e = entries_on(s, date)
+    if e.len() > 0u64 { return totals(e) }
+    Totals { kcal: history_get(s, date) }
+}
+
+pub fn day_total(s: State, today: str, date: str) -> f64 {
+    day_totals(s, today, date).kcal
+}
+
+pub fn week_dates(today: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..7u64 { out.push(date_add(today, 0i64 - (6i64 - i.to_i64()))) }
+    out
+}
+
+pub fn streak_days(s: State, today: str) -> u64 {
+    let d = today.clone()
+    if entries_on(s, d).len() == 0u64 { d = date_add(today, -1i64) }
+    let n: u64 = 0u64
+    let guard: u64 = 0u64
+    while guard < 3650u64 && entries_on(s, d).len() > 0u64 {
+        n += 1u64
+        d = date_add(d, -1i64)
+    }
+    n
+}
+
+pub fn last_log_entry(s: State, today: str) -> Option<Entry> {
+    for back in 0..30u64 {
+        let d = date_add(today, 0i64 - back.to_i64())
+        let list = entries_on(s, d)
+        if list.len() > 0u64 { return .Some(list[list.len() - 1u64].clone()) }
+    }
+    .None
+}
+
+// ---- sleep and fasting -----------------------------------------------------
+
+pub fn clock_min(hm: str) -> i64 {
+    let parts = std.text.split(hm, ":")
+    if parts.len() < 2u64 { return 0i64 }
+    parse_i64(parts[0u64]) * 60i64 + parse_i64(parts[1u64])
+}
+
+pub fn sleep_minutes(bed: str, wake: str) -> i64 {
+    let m = clock_min(wake) - clock_min(bed)
+    if m <= 0i64 { m += 1440i64 }
+    m
+}
+
+pub fn quality_label(q: u64) -> str {
+    let a: [str; 6] = ["", "Rough night", "Light sleep", "Okay sleep", "Good sleep", "Deep sleep"]
+    if q < 6u64 { a[q].clone() } else { "Okay sleep".clone() }
+}
+
+pub fn fmt_hm_from_min(total: i64) -> str { fmt_dur(total) }
+
+pub fn fast_elapsed_secs(s: State, now_ms: f64) -> i64 {
+    if !s.fast.active { return 0i64 }
+    let ms = now_ms - s.fast.start
+    if ms <= 0.0 { 0i64 } else { (ms / 1000.0).floor().to_i64() }
+}
+
+pub fn start_fast(mut s: State, now_ms: f64) {
+    s.fast = Fast { active: true, start: now_ms, goal_h: s.fast_goal_h }
+}
+
+pub fn end_fast(mut s: State, now_ms: f64) {
+    if !s.fast.active { return }
+    let hrs = (((now_ms - s.fast.start) / 3600000.0) * 100.0).round() / 100.0
+    let h = if hrs < 0.0 { 0.0 } else { hrs }
+    let item = FastLog { end: now_ms, hours: h, goal_h: s.fast.goal_h }
+    let nl: Vec<FastLog> = []
+    nl.push(move item)
+    let n = if s.fast_log.len() > 29u64 { 29u64 } else { s.fast_log.len() }
+    for i in 0..n { nl.push(s.fast_log[i].clone()) }
+    s.fast_log = move nl
+    s.fast.active = false
+    s.fast.start = 0.0
+}
+
+pub fn fast_has_active(s: State) -> bool { s.fast.active }
+
+// ---- foods -----------------------------------------------------------------
+
+pub fn food_count(s: State, foods: Vec<Food>) -> u64 { foods.len() + s.custom.len() }
+
+pub fn food_at_index(s: State, foods: Vec<Food>, idx: u64) -> Food {
+    if idx < foods.len() { return foods[idx].clone() }
+    let ci = idx - foods.len()
+    if ci < s.custom.len() { return s.custom[ci].clone() }
+    Food {}
+}
+
+pub fn food_id_at(s: State, foods: Vec<Food>, idx: u64) -> str {
+    if idx < foods.len() { return foods[idx].id.clone() }
+    let ci = idx - foods.len()
+    if ci < s.custom.len() { return s.custom[ci].id.clone() }
+    ""
+}
+
+pub fn find_food_index(s: State, foods: Vec<Food>, id: str) -> Option<u64> {
+    for i in 0..foods.len() {
+        if foods[i].id == id { return .Some(i) }
+    }
+    for i in 0..s.custom.len() {
+        if s.custom[i].id == id { return .Some(foods.len() + i) }
+    }
+    .None
+}
+
+pub fn find_food_index_by_name(s: State, foods: Vec<Food>, name: str) -> Option<u64> {
+    for i in 0..foods.len() {
+        if foods[i].name == name { return .Some(i) }
+    }
+    for i in 0..s.custom.len() {
+        if s.custom[i].name == name { return .Some(foods.len() + i) }
+    }
+    .None
+}
+
+pub fn custom_index_by_id(s: State, id: str) -> Option<u64> {
+    for i in 0..s.custom.len() {
+        if s.custom[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+fn food_in_cat(f: Food, s: State, cat: str) -> bool {
+    if cat == "All" || cat.len() == 0u64 { return true }
+    if cat == "Mine" { return f.custom }
+    if cat == "Favourites" { return vec_has_str(s.favs, f.id) }
+    f.cat == cat
+}
+
+fn food_matches(f: Food, s: State, q: str, cat: str) -> bool {
+    if !food_in_cat(f, s, cat) { return false }
+    if q.len() == 0u64 { return true }
+    let hay = std.text.lower("${f.name} ${f.ml} ${f.cat} ${f.serving}")
+    std.text.contains(hay, q)
+}
+
+fn food_metric(s: State, foods: Vec<Food>, idx: u64, mode: u64) -> f64 {
+    let f = if idx < foods.len() { foods[idx] } else { s.custom[idx - foods.len()] }
+    if mode == 1u64 { return f.kcal }
+    if mode == 2u64 { return 0.0 - f.kcal }
+    if mode == 3u64 { return 0.0 - f.p }
+    0.0
+}
+
+pub fn filtered_foods(s: State, foods: Vec<Food>, query: str, cat: str, sort_mode: u64) -> Vec<u64> {
+    let q = std.text.lower(std.text.trim(query))
+    let out: Vec<u64> = []
+    for i in 0..foods.len() {
+        if food_matches(foods[i], s, q, cat) { out.push(i) }
+    }
+    for i in 0..s.custom.len() {
+        if food_matches(s.custom[i], s, q, cat) { out.push(foods.len() + i) }
+    }
+    if sort_mode >= 1u64 && out.len() > 1u64 {
+        // Stable insertion sort on the small filtered list; metric lower comes first.
+        for i in 1..out.len() {
+            let cur = out[i]
+            let kv = food_metric(s, foods, cur, sort_mode)
+            let j = i
+            while j > 0u64 {
+                let prev = out[j - 1u64]
+                let pv = food_metric(s, foods, prev, sort_mode)
+                if pv <= kv { break }
+                out[j] = prev
+                j -= 1u64
+            }
+            out[j] = cur
+        }
+    }
+    out
+}
+
+pub fn recent_food_ids(s: State, today: str, max: u64) -> Vec<str> {
+    let seen: Vec<str> = []
+    for back in 0..14u64 {
+        if seen.len() >= max { break }
+        let d = date_add(today, 0i64 - back.to_i64())
+        let list = entries_on(s, d)
+        let i = list.len()
+        while i > 0u64 && seen.len() < max {
+            i -= 1u64
+            let e = list[i]
+            let key = if e.id.len() > 0u64 { e.id.clone() } else { e.name.clone() }
+            if !vec_has_str(seen, key) {
+                seen.push(key)
+            }
+        }
+    }
+    seen
+}
+
+pub fn fav_toggle(mut s: State, id: str) -> bool {
+    if vec_has_str(s.favs, id) {
+        let out: Vec<str> = []
+        for i in 0..s.favs.len() {
+            if s.favs[i] != id { out.push(s.favs[i].clone()) }
+        }
+        s.favs = move out
+        return false
+    }
+    s.favs.push(id.clone())
+    true
+}
+
+pub fn serving_grams_of(f: Food) -> f64 {
+    if f.grams > 0.0 { return f.grams }
+    // Look for "<number> g" in the serving label.
+    let s = f.serving
+    let i: u64 = 0u64
+    while i < s.len() {
+        let b = std.text.byte(s, i)
+        if b >= 48u8 && b <= 57u8 {
+            let n: f64 = 0.0
+            let j = i
+            while j < s.len() && std.text.byte(s, j) >= 48u8 && std.text.byte(s, j) <= 57u8 {
+                n = n * 10.0 + (std.text.byte(s, j) - 48u8).to_f64()
+                j += 1u64
+            }
+            while j < s.len() && (std.text.byte(s, j) == 32u8 || std.text.byte(s, j) == 9u8) { j += 1u64 }
+            if j < s.len() && (std.text.byte(s, j) == 103u8 || std.text.byte(s, j) == 71u8) && n > 0.0 {
+                let after = j + 1u64
+                if after >= s.len() || !std.text.is_ascii_alpha(std.text.byte(s, after)) { return n }
+            }
+            i = j
+        } else {
+            i += 1u64
+        }
+    }
+    fallback_grams(f.id)
+}
+
+pub fn entry_from_food(f: Food, meal: str, qty: f64, serving: str) -> Entry {
+    let gl = if f.ml.len() > 0u64 { glyph_of(f.ml) } else { glyph_of(f.name) }
+    Entry {
+        id: f.id.clone()
+        name: f.name.clone()
+        ml: f.ml.clone()
+        serving: serving.clone()
+        meal: meal.clone()
+        qty
+        kcal: f.kcal
+        p: f.p
+        c: f.c
+        f: f.f
+        fibre: f.fibre
+        sugar: f.sugar
+        sodium: f.sodium
+        tone: f.tone
+        cat: f.cat.clone()
+        glyph: gl
+    }
+}
+
+pub fn delete_custom(mut s: State, id: str) {
+    let out: Vec<Food> = []
+    for i in 0..s.custom.len() {
+        if s.custom[i].id != id { out.push(s.custom[i].clone()) }
+    }
+    s.custom = move out
+}
+
+pub fn save_custom(mut s: State, f: Food, edit_index: i64) {
+    if edit_index >= 0i64 && edit_index.to_u64() < s.custom.len() {
+        let i = edit_index.to_u64()
+        let keep_id = s.custom[i].id.clone()
+        let keep_tone = s.custom[i].tone
+        let item = f.clone()
+        item.id = keep_id
+        item.tone = keep_tone
+        item.custom = true
+        s.custom[i] = item
+    } else {
+        let item = f.clone()
+        item.custom = true
+        s.custom.push(item)
+    }
+}
+
+// ---- body planner ----------------------------------------------------------
+
+fn body_num(v: f64, def: f64) -> f64 { if v > 0.0 { v } else { def } }
+
+pub fn calc_plan(s: State) -> Plan {
+    let b = s.body
+    let sex = if b.sex == "female" { "female" } else { "male" }
+    let age = body_num(b.age, 24.0)
+    let h = body_num(b.height, 175.0)
+    let w = body_num(b.weight, 70.0)
+    let act = parse_f64(b.activity)
+    let mult = if act > 0.0 { act } else { 1.55 }
+    let pace_n = parse_f64(b.pace)
+    let pace = if pace_n > 0.0 { pace_n } else { 500.0 }
+    let bmr = if sex == "male" { 10.0 * w + 6.25 * h - 5.0 * age + 5.0 } else { 10.0 * w + 6.25 * h - 5.0 * age - 161.0 }
+    let tdee = bmr * mult
+    let surplus = (pace * 0.6 / 10.0).round() * 10.0
+    let floor = if sex == "male" { 1500.0 } else { 1200.0 }
+    let cut_raw = tdee - pace
+    let bulk_raw = tdee + surplus
+    let chosen = if b.goal == "cut" { cut_raw } else if b.goal == "bulk" { bulk_raw } else { tdee }
+    let clamped = chosen < floor
+    let target = max_f(floor, chosen.round())
+    let per_kg = if b.goal == "cut" { 2.2 } else if b.goal == "bulk" { 1.8 } else { 1.6 }
+    let target_w = body_num(b.target_weight, w)
+    let weekly_rate = if b.goal == "cut" { 0.0 - (pace / 7700.0 * 7.0) } else if b.goal == "bulk" { surplus / 7700.0 * 7.0 } else { 0.0 }
+    let has_eta = (weekly_rate < 0.0 && target_w < w) || (weekly_rate > 0.0 && target_w > w)
+    let eta_weeks = if has_eta { (w - target_w).abs() / weekly_rate.abs() } else { 0.0 }
+    let protein = (w * per_kg).round()
+    let fat = (target * 0.25 / 9.0).round()
+    let carb = max_f(0.0, ((target - protein * 4.0 - fat * 9.0) / 4.0).round())
+    let water_ml = (w * 35.0).round()
+    let gm = if s.glass_ml > 0.0 { s.glass_ml } else { 250.0 }
+    let glasses = clamp_f((water_ml / gm).round(), 3.0, 14.0)
+    Plan {
+        sex
+        age
+        h
+        w
+        mult
+        pace
+        surplus
+        floor
+        clamped
+        bmr: bmr.round()
+        tdee: tdee.round()
+        cut: max_f(floor, cut_raw.round())
+        bulk: bulk_raw.round()
+        target
+        protein
+        carb
+        fat
+        per_kg
+        water_ml
+        glasses
+        target_w
+        weekly_rate: (weekly_rate * 100.0).round() / 100.0
+        eta_weeks
+        has_eta
+    }
+}
+
+pub fn apply_plan(mut s: State, p: Plan) {
+    s.goal = p.target
+    s.water_goal = p.glasses
+    s.protein_goal = p.protein
+    s.carb_goal = p.carb
+    s.fat_goal = p.fat
+}
+
+// ---- achievements ----------------------------------------------------------
+
+fn push_ach(mut out: Vec<Achievement>, icon: str, title: str, desc: str, ok: bool) {
+    out.push(Achievement { icon: icon.clone(), title: title.clone(), desc: desc.clone(), ok })
+}
+
+pub fn achievements(s: State, today: str) -> Vec<Achievement> {
+    let day_count = s.logs.len()
+    let total_items: u64 = 0u64
+    let logged_days: u64 = 0u64
+    let bike = macro_targets(s)
+    let protein_days: u64 = 0u64
+    let breakfast_days: u64 = 0u64
+    let fruit_days: u64 = 0u64
+    let balanced_days: u64 = 0u64
+    let fibre_day = false
+    let sugar_smart = false
+    let balanced_week: u64 = 0u64
+    let seen_foods: Vec<str> = []
+    let seen_cats: Vec<str> = []
+    let seen_days: Vec<str> = []
+    for i in 0..day_count {
+        let d = s.logs[i]
+        if d.entries.len() == 0u64 { continue }
+        if vec_has_str(seen_days, d.date) { continue }
+        seen_days.push(d.date.clone())
+        logged_days += 1u64
+        total_items += d.entries.len()
+        let t = totals(d.entries)
+        if t.p >= bike.p { protein_days += 1u64 }
+        if t.kcal > 0.0 && t.kcal <= s.goal * 1.08 { balanced_days += 1u64 }
+        if t.fibre >= 25.0 { fibre_day = true }
+        if t.kcal >= 800.0 && t.sugar <= 25.0 { sugar_smart = true }
+        let has_breakfast = false
+        let has_fruit = false
+        for j in 0..d.entries.len() {
+            let e = d.entries[j]
+            let id = if e.id.len() > 0u64 { e.id.clone() } else { e.name.clone() }
+            if !vec_has_str(seen_foods, id) { seen_foods.push(id) }
+            if e.cat.len() > 0u64 && !vec_has_str(seen_cats, e.cat) { seen_cats.push(e.cat.clone()) }
+            if e.meal == "Breakfast" { has_breakfast = true }
+            if e.cat == "Fruits" { has_fruit = true }
+        }
+        if has_breakfast { breakfast_days += 1u64 }
+        if has_fruit { fruit_days += 1u64 }
+    }
+    // Last-7-days window uses the richer day totals (logs, history fallback).
+    let wd = week_dates(today)
+    for i in 0..7u64 {
+        let v = day_total(s, today, wd[i])
+        if v > 0.0 && v <= s.goal * 1.08 { balanced_week += 1u64 }
+    }
+    let hydration_days: u64 = 0u64
+    for i in 0..s.water.len() {
+        if s.water[i].value >= s.water_goal { hydration_days += 1u64 }
+    }
+    let sleep_days: u64 = 0u64
+    let marathon_sleeper = false
+    let deep_sleeper = false
+    for i in 0..s.sleep.len() {
+        let sl = s.sleep[i]
+        let mins = sleep_minutes(sl.bed, sl.wake)
+        if mins >= (s.sleep_goal_h * 60.0).round().to_i64() { sleep_days += 1u64 }
+        if mins >= 540i64 { marathon_sleeper = true }
+        if sl.quality >= 4u64 { deep_sleeper = true }
+    }
+    let full_fasts: u64 = 0u64
+    let long_fast = false
+    let warrior_24 = false
+    for i in 0..s.fast_log.len() {
+        let fl = s.fast_log[i]
+        if fl.hours >= fl.goal_h { full_fasts += 1u64 }
+        if fl.hours >= 18.0 { long_fast = true }
+        if fl.hours >= 24.0 { warrior_24 = true }
+    }
+    let weights_count = s.weights.len()
+    let distinct_foods = seen_foods.len()
+    let cats_tried = seen_cats.len()
+    let streak = streak_days(s, today)
+    let out: Vec<Achievement> = []
+    push_ach(mut out, "🌱", "First Steps", "Log your first food", total_items >= 1u64)
+    push_ach(mut out, "🔥", "3-Day Streak", "Log 3 days in a row", streak >= 3u64)
+    push_ach(mut out, "⚡", "7-Day Streak", "A full week logged", streak >= 7u64)
+    push_ach(mut out, "💪", "Protein Day", "Hit your protein target", protein_days >= 1u64)
+    push_ach(mut out, "⚖️", "Balanced Week", "4 of 7 days in goal", balanced_week >= 4u64)
+    push_ach(mut out, "💧", "Hydration Hero", "Hit your water goal", hydration_days >= 1u64)
+    push_ach(mut out, "🌙", "Sound Sleeper", "Sleep your goal hours", sleep_days >= 1u64)
+    push_ach(mut out, "⏱️", "Fast Finisher", "Complete a full fast", full_fasts >= 1u64)
+    push_ach(mut out, "🍳", "Recipe Creator", "Add your own food", s.custom.len() >= 1u64)
+    push_ach(mut out, "📈", "Trend Spotter", "Log your weight", weights_count >= 1u64)
+    push_ach(mut out, "🏅", "50 Items Logged", "50 foods tracked", total_items >= 50u64)
+    push_ach(mut out, "💯", "Century Club", "100 foods tracked", total_items >= 100u64)
+    push_ach(mut out, "🌅", "Early Riser", "Breakfast on 5 days", breakfast_days >= 5u64)
+    push_ach(mut out, "🌊", "Water Week", "Water goal on 3 days", hydration_days >= 3u64)
+    push_ach(mut out, "🚀", "Fast Trio", "Complete 3 full fasts", full_fasts >= 3u64)
+    push_ach(mut out, "🛤️", "Long Hauler", "Finish an 18h+ fast", long_fast)
+    push_ach(mut out, "😴", "Sleep Regular", "Sleep goal on 5 nights", sleep_days >= 5u64)
+    push_ach(mut out, "🍎", "Fruit Regular", "Eat fruit on 5 days", fruit_days >= 5u64)
+    push_ach(mut out, "🥩", "Protein Pro", "Protein goal on 5 days", protein_days >= 5u64)
+    push_ach(mut out, "📚", "Menu Master", "200 foods tracked", total_items >= 200u64)
+    push_ach(mut out, "🎲", "Variety Pack", "Try 40 different foods", distinct_foods >= 40u64)
+    push_ach(mut out, "🧭", "Cuisine Explorer", "Dishes from 5 categories", cats_tried >= 5u64)
+    push_ach(mut out, "🌍", "World Tour", "Dishes from 12 categories", cats_tried >= 12u64)
+    push_ach(mut out, "🗓️", "Dedicated Logger", "Log on 25 days", logged_days >= 25u64)
+    push_ach(mut out, "🌟", "Perfect Week", "7 of last 7 days in goal", balanced_week >= 7u64)
+    push_ach(mut out, "🧱", "Habit Formed", "Reach a 14-day streak", streak >= 14u64)
+    push_ach(mut out, "👑", "Consistency King", "Reach a 30-day streak", streak >= 30u64)
+    push_ach(mut out, "🏋️", "Weight Watcher", "Log weight on 5 days", weights_count >= 5u64)
+    push_ach(mut out, "🎯", "Fast Starter", "Log your first completed fast", s.fast_log.len() >= 1u64)
+    push_ach(mut out, "⚡", "Fast Regular", "Complete 5 full fasts", full_fasts >= 5u64)
+    push_ach(mut out, "🛡️", "24-Hour Warrior", "Finish a 24h+ fast", warrior_24)
+    push_ach(mut out, "☀️", "Morning Regular", "Breakfast on 10 days", breakfast_days >= 10u64)
+    push_ach(mut out, "🎚️", "Balance Keeper", "14 days in your goal range", balanced_days >= 14u64)
+    push_ach(mut out, "🥦", "Fibre Champion", "A 25g-fibre day", fibre_day)
+    push_ach(mut out, "🍬", "Sugar Smart", "Big day, sugar under 25g", sugar_smart)
+    push_ach(mut out, "🌌", "Marathon Sleeper", "A 9-hour night", marathon_sleeper)
+    push_ach(mut out, "💤", "Deep Sleeper", "Rate a night Good or Deep", deep_sleeper)
+    push_ach(mut out, "🧑‍🍳", "Recipe Maker", "Create 3 of your own foods", s.custom.len() >= 3u64)
+    push_ach(mut out, "⭐", "Favourites Curator", "Star 5 favourite foods", s.favs.len() >= 5u64)
+    push_ach(mut out, "🏆", "500 Club", "500 foods tracked all-time", total_items >= 500u64)
+    push_ach(mut out, "🎨", "Centurion Taster", "100 different foods tried", distinct_foods >= 100u64)
+    push_ach(mut out, "📅", "Half-Century Logger", "Log on 50 different days", logged_days >= 50u64)
+    out
+}
+
+pub fn achievements_unlocked(list: Vec<Achievement>) -> u64 {
+    let n: u64 = 0u64
+    for i in 0..list.len() {
+        if list[i].ok { n += 1u64 }
+    }
+    n
+}
+
+// ---- coach -----------------------------------------------------------------
+
+fn lname_has(l: str, w: str) -> bool { std.text.contains(l, w) }
+
+fn is_fried(l: str) -> bool {
+    lname_has(l, "fry") || lname_has(l, "pori") || lname_has(l, "chips") || lname_has(l, "burger") || lname_has(l, "pizza") || lname_has(l, "parotta") || lname_has(l, "fries") || lname_has(l, "pakora") || lname_has(l, "samosa") || lname_has(l, "bonda") || lname_has(l, "murukku") || lname_has(l, "nacho") || lname_has(l, "cutlet") || lname_has(l, "roll") || lname_has(l, "wings") || lname_has(l, "ribs")
+}
+
+fn is_fruit(l: str) -> bool {
+    lname_has(l, "apple") || lname_has(l, "banana") || lname_has(l, "mango") || lname_has(l, "watermelon") || lname_has(l, "papaya") || lname_has(l, "guava") || lname_has(l, "grape") || lname_has(l, "dates") || lname_has(l, "orange") || lname_has(l, "pineapple") || lname_has(l, "elaneer") || lname_has(l, "tender coconut") || lname_has(l, "fruit") || lname_has(l, "smoothie") || lname_has(l, "avocado")
+}
+
+fn is_greens(l: str) -> bool {
+    lname_has(l, "thoran") || lname_has(l, "avial") || lname_has(l, "sambar") || lname_has(l, "koottu") || lname_has(l, "salad") || lname_has(l, "dal") || lname_has(l, "spinach") || lname_has(l, "palak") || lname_has(l, "quinoa") || lname_has(l, "bharta") || lname_has(l, "gobi") || lname_has(l, "bhindi") || lname_has(l, "erissery") || lname_has(l, "olan") || lname_has(l, "kalan") || lname_has(l, "pachadi") || lname_has(l, "kichadi")
+}
+
+fn is_sweet(l: str) -> bool {
+    lname_has(l, "jamun") || lname_has(l, "jalebi") || lname_has(l, "payasam") || lname_has(l, "kheer") || lname_has(l, "kulfi") || lname_has(l, "ice cream") || lname_has(l, "gelato") || lname_has(l, "tiramisu") || lname_has(l, "cheesecake") || lname_has(l, "brownie") || lname_has(l, "donut") || lname_has(l, "cookie") || lname_has(l, "pie") || lname_has(l, "kunafa") || lname_has(l, "baklava") || lname_has(l, "churros") || lname_has(l, "mango sticky")
+}
+
+fn push_badge(mut b: Vec<Badge>, label: str, good: bool) {
+    b.push(Badge { label: label.clone(), good })
+}
+
+pub fn motivation(s: State, today: str, t: Totals, list: Vec<Entry>) -> Motivation {
+    let badges: Vec<Badge> = []
+    if list.len() == 0u64 {
+        return Motivation {
+            title: "A blank banana leaf"
+            badges: move badges
+            text: "Nothing logged yet — and that's fine. Today is unwritten. Log your first meal and watch this space turn into a coach that actually knows what you ate."
+            tip: "Tomorrow starts at breakfast: add one protein (egg, fish or kadala), one green, and a glass of water before tea."
+        }
+    }
+    // Find the highest-calorie item for the coach narrative.
+    let top_i: u64 = 0u64
+    let top_k: f64 = (list[0u64].kcal * list[0u64].qty) - 1.0
+    let fried: u64 = 0u64
+    let fruit: u64 = 0u64
+    let greens: u64 = 0u64
+    let sweets: u64 = 0u64
+    for i in 0..list.len() {
+        let e = list[i]
+        let k = e.kcal * e.qty
+        if k > top_k { top_k = k; top_i = i }
+        let l = std.text.lower(e.name)
+        if is_fried(l) { fried += 1u64 }
+        if is_fruit(l) { fruit += 1u64 }
+        if is_greens(l) { greens += 1u64 }
+        if is_sweet(l) { sweets += 1u64 }
+    }
+    let name = list[top_i].name.clone()
+    let mt = macro_targets(s)
+    let p_pct = if mt.p > 0.0 { t.p / mt.p } else { 0.0 }
+    let water_g = water_get(s, today)
+    let sleep_mins: i64 = 0i64
+    if sleep_get(s, today) is .Some(sl) { sleep_mins = sleep_minutes(sl.bed, sl.wake) }
+    let water_goal = s.water_goal
+    let sleep_goal_m = (s.sleep_goal_h * 60.0).to_i64()
+
+    if p_pct >= 0.9 { push_badge(mut badges, "Protein powerhouse", true) }
+    else if p_pct >= 0.55 { push_badge(mut badges, "Protein building", true) }
+    if t.fibre >= 22.0 { push_badge(mut badges, "Fibre hero", true) }
+    else if t.fibre < 8.0 && t.kcal > 500.0 { push_badge(mut badges, "Fibre is low", false) }
+    if t.sugar > 50.0 { push_badge(mut badges, "Sugar overshoot", false) }
+    else if t.sugar <= 25.0 && t.kcal > 800.0 { push_badge(mut badges, "Sugar smart", true) }
+    if t.sodium > 2300.0 { push_badge(mut badges, "Salt-heavy day", false) }
+    else if t.sodium > 0.0 && t.sodium < 1500.0 { push_badge(mut badges, "Salt steady", true) }
+    if fried >= 2u64 { push_badge(mut badges, "Fried-food fan", false) }
+    if fruit >= 1u64 { push_badge(mut badges, "Fruit fresh", true) }
+    if greens >= 2u64 { push_badge(mut badges, "Veggie strong", true) }
+    if water_g >= water_goal { push_badge(mut badges, "Hydration hero", true) }
+    else if water_g <= 2.0 && t.kcal > 600.0 { push_badge(mut badges, "Water needed", false) }
+    if sleep_mins >= sleep_goal_m { push_badge(mut badges, "Well rested", true) }
+    if t.kcal >= s.goal * 0.9 && t.kcal <= s.goal * 1.05 { push_badge(mut badges, "Goal range", true) }
+
+    let title = ""
+    let text = ""
+    let tip = ""
+    if t.sugar > 60.0 || sweets >= 2u64 {
+        title = "Sweet today — steady tomorrow"
+        text = "Your ${name} and friends brought the sugar up (${fmt(t.sugar)}g so far). Nothing is ruined: one sweet day doesn't define you. Tomorrow, let fruit do the sweet-talking and save dessert for one planned moment you truly enjoy."
+        tip = "Tomorrow: swap one sweet for a fruit or tender coconut water — same sweetness, plus fibre and hydration."
+    } else if p_pct < 0.5 && t.kcal > 500.0 {
+        title = "Fuel up tomorrow, gently"
+        text = "Today's plate (${name} leading the way) ran light on protein — about ${fmt(p_pct * 100.0)}% of your target. Protein is what keeps evening cravings quiet. Tomorrow doesn't need a diet overhaul, just one deliberate protein at lunch."
+        tip = "Tomorrow: add ONE protein anchor — an egg curry, a piece of fish, chicken tikka, or a Greek-yogurt parfait."
+    } else if fried >= 3u64 {
+        title = "Crispy today, crunchy tomorrow"
+        text = "Fried favourites showed up ${fried} times today — ${name} among them. Delicious, and also the fastest way calories sneak in. You don't have to give them up; just make them the exception instead of the base of the day."
+        tip = "Tomorrow: keep ONE fried thing you love, and let the rest of the day be steamed, grilled or thoran-style."
+    } else if t.kcal >= s.goal * 0.9 && t.kcal <= s.goal * 1.05 && p_pct >= 0.7 {
+        title = "You nailed the balance"
+        text = "Look at that day: ${name} on the menu, calories right in your zone, protein holding strong. This is exactly the rhythm that works — not perfection, just balance repeated daily. Tomorrow, run the same play."
+        tip = "Tomorrow: repeat today's structure. Same protein, same colours on the plate — consistency is your superpower."
+    } else if t.sodium > 2300.0 {
+        title = "A salty day, a lighter tomorrow"
+        text = "${fmt(t.sodium)} mg of sodium today — tasty food (hello, ${name}) tends to bring salt along. Tomorrow, lean into fresh and home-cooked flavours, and let water do the balancing."
+        tip = "Tomorrow: choose one fresh, unsalted meal (curd rice, salad, grilled fish) and drink your water goal."
+    } else {
+        title = "A solid day is building"
+        let p_clause = if p_pct >= 0.7 { "Protein is in a good place." } else { "Your next step is a little more protein." }
+        let f_clause = if t.fibre >= 22.0 { "Fibre is genuinely strong — your gut thanks you." } else { "Add one fibre-rich side tomorrow and you're flying." }
+        text = "${name} led today's plate with ${fmt(t.kcal)} kcal logged. ${p_clause} ${f_clause} Progress like this compounds."
+        tip = "Tomorrow: keep the plate colourful — add one green thoran or salad and one fruit. Small steps, steadily, big results."
+    }
+    if water_g < 3.0 && list.len() >= 3u64 { tip.push(" Also: water first thing in the morning, before tea.") }
+    if sleep_mins > 0i64 && sleep_mins < sleep_goal_m - 30i64 { tip.push(" And lights-out 30 minutes earlier tonight.") }
+    Motivation { title, text, tip, badges: move badges }
+}
+
+pub fn progress_insight(s: State, today: str, t: Totals) -> Insight {
+    let wd = week_dates(today)
+    let within: u64 = 0u64
+    let known: u64 = 0u64
+    for i in 0..7u64 {
+        let v = day_total(s, today, wd[i])
+        if v > 0.0 { known += 1u64 }
+        if v > 0.0 && v <= s.goal * 1.08 { within += 1u64 }
+    }
+    let mt = macro_targets(s)
+    let short_sleep = false
+    if sleep_get(s, today) is .Some(sl) {
+        if sleep_minutes(sl.bed, sl.wake) < ((s.sleep_goal_h - 0.75) * 60.0).round().to_i64() { short_sleep = true }
+    }
+    if t.p < mt.p * 0.6 && t.kcal > 400.0 {
+        return Insight { title: "A little more protein today?", text: "Protein is running low. Add an egg curry, a piece of fish, or a handful of kadala — your late-evening hunger will thank you." }
+    }
+    if short_sleep {
+        return Insight { title: "Short night, gentle day", text: "You slept under your goal last night. Hydrate well, keep meals regular, and aim for an earlier lights-out tonight." }
+    }
+    if within >= 4u64 {
+        return Insight { title: "Beautiful consistency", text: "${within} of the last ${known} days landed inside your goal. That steady rhythm matters far more than any perfect day." }
+    }
+    if t.fibre >= 8.0 {
+        return Insight { title: "Fibre champion", text: "Lovely — coconut, greens and matta rice are doing their quiet work. Your gut says നന്നായി." }
+    }
+    Insight { title: "Your Kerala thali tip", text: "Aim for half vegetables, a quarter matta rice, a quarter protein — like a good sadhya plate, just smaller." }
+}
+
+pub fn sorted_weights(s: State) -> Vec<DayNum> {
+    let out: Vec<DayNum> = []
+    for i in 0..s.weights.len() { out.push(s.weights[i].clone()) }
+    for i in 1..out.len() {
+        let cur = out[i].clone()
+        let j = i
+        while j > 0u64 && date_before(cur.date, out[j - 1u64].date) {
+            out[j] = out[j - 1u64].clone()
+            j -= 1u64
+        }
+        out[j] = move cur
+    }
+    out
+}
+
+fn date_before(a: str, b: str) -> bool {
+    std.text.cmp(a, b) is .Less
+}

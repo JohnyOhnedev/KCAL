@@ -1,0 +1,271 @@
+/// Foods browser: prompt-bar search, category chips, sort, recent strip and the art card grid.
+namespace kcal
+
+fn sort_index(label: str) -> u64 {
+    if label == "Lowest kcal" { 1u64 } else if label == "Highest kcal" { 2u64 } else if label == "High protein" { 3u64 } else { 0u64 }
+}
+
+fn food_card_s(mut v: ui.View<Msg>, p: Pal) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(p.panel)
+        hover_bg: .Some(ui.Color.mix_srgb(p.panel, p.text, 0.07))
+        pressed_bg: .Some(p.panel2)
+        border_w: 1.0
+        border: .Some(p.line)
+        hover_border: .Some(p.line_hi)
+        pressed_border: .Some(p.accent)
+        radius: 18.0
+        pad: ui.Insets.all(10.0)
+        animate: true
+    })
+}
+
+fn star_s(mut v: ui.View<Msg>, p: Pal, on: bool) -> ui.StyleId {
+    let fg = if on { p.accent2 } else { p.faint }
+    let hfg = if on { p.accent2 } else { p.text }
+    v.style(ui.Style {
+        bg: .Some(p.panel2)
+        hover_bg: .Some(ui.Color.mix_srgb(p.panel2, p.text, 0.10))
+        pressed_bg: .Some(p.line)
+        border_w: 1.0
+        border: .Some(if on { ui.Color.mix_srgb(p.line, p.accent2, 0.4) } else { p.line })
+        hover_border: .Some(p.line_hi)
+        color: .Some(fg)
+        hover_color: .Some(hfg)
+        pressed_color: .Some(hfg)
+        font: ui.Font.aligned(13.0, ui.FACE_REGULAR, ui.TextAlign.Center)
+        text_align: .Some(ui.TextAlign.Center)
+        text_trim: ui.TextTrim.Cap
+        corners: .Circle
+        pad: ui.Insets.zero()
+        animate: true
+    })
+}
+
+/// Gradient art tile with a centered food glyph and soft decorative strokes.
+pub fn food_art(mut v: ui.View<Msg>, key: str, tone: u8, w: f32, h: f32, glyph: str, pt: f32, radius: f32) {
+    let tile = tile_st(mut v, tone, radius)
+    v.stack(key, ui.Box { style: tile, w: .Fixed { pt: w }, h: .Fixed { pt: h } }, |mut v| {
+        v.canvas_static("${key}-c", ui.Size { w, h }, |mut c| {
+            let ca = ui.Color.from_rgb(tone_bg_a(tone), 1.0)
+            let cb = ui.Color.from_rgb(tone_bg_b(tone), 1.0)
+            let fg = ui.Color.from_rgb(tone_fg(tone), 1.0)
+            let p_tl = ui.canvas.Pt.new(0.0, 0.0)
+            let p_tr = ui.canvas.Pt.new(w, 0.0)
+            let p_br = ui.canvas.Pt.new(w, h)
+            let p_bl = ui.canvas.Pt.new(0.0, h)
+            ui.canvas.Ctx.tri(mut c, p_tl, p_tr, p_br, ca, ca, cb, 0u32)
+            ui.canvas.Ctx.tri(mut c, p_tl, p_br, p_bl, ca, cb, cb, 0u32)
+            let ctr = ui.canvas.Pt.new(w * 0.72, h * 0.88)
+            let r1 = h * 0.62
+            let st1 = ui.canvas.StrokeStyle { width: 2.0, ink: ui.Color.with_alpha(fg, 0.17), caps: ui.CAP_ROUND }
+            ui.canvas.Ctx.arc(mut c, ctr, r1, 0.0, 6.2831853, st1)
+            let st2 = ui.canvas.StrokeStyle { width: 10.0, ink: ui.Color.with_alpha(fg, 0.08), caps: ui.CAP_ROUND }
+            ui.canvas.Ctx.arc(mut c, ctr, r1 * 0.68, 0.0, 6.2831853, st2)
+            let st3 = ui.canvas.StrokeStyle { width: 1.8, ink: ui.Color.with_alpha(fg, 0.30), caps: ui.CAP_ROUND }
+            ui.canvas.Ctx.quad_bezier(mut c, ui.canvas.Pt.new(0.0 - w * 0.05, h * 0.78), ui.canvas.Pt.new(w * 0.22, h * 0.42), ui.canvas.Pt.new(w * 0.44, h * 0.55), st3)
+            ui.canvas.Ctx.quad_bezier(mut c, ui.canvas.Pt.new(w * 0.52, h * 1.02), ui.canvas.Pt.new(w * 0.80, h * 0.70), ui.canvas.Pt.new(w * 1.05, h * 0.82), st3)
+            let dotst = ui.canvas.StrokeStyle { width: 4.5, ink: ui.Color.with_alpha(fg, 0.55), caps: ui.CAP_ROUND }
+            ui.canvas.Ctx.arc(mut c, ui.canvas.Pt.new(w * 0.16, h * 0.20), 1.5, 0.0, 6.2831853, dotst)
+            ui.canvas.Ctx.arc(mut c, ui.canvas.Pt.new(w * 0.86, h * 0.18), 2.2, 0.0, 6.2831853, dotst)
+            let sheen = ui.canvas.StrokeStyle { width: 1.5, ink: ui.Color.with_alpha(fg, 0.22), caps: ui.CAP_ROUND }
+            ui.canvas.Ctx.line(mut c, ui.canvas.Pt.new(w * 0.10, h - 8.0), ui.canvas.Pt.new(w * 0.38, h - 8.0), sheen)
+        })
+        v.col("ov", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }, |mut v| {
+            let g = if glyph.len() > 0u64 { glyph.clone() } else { "?".clone() }
+            tx(mut v, "glyph", g, pt, ui.FACE_SEMIBOLD, tile_glyph_color(tone))
+        })
+    })
+}
+
+fn food_card(mut v: ui.View<Msg>, s: App, p: Pal, f: Food, cw: f32) {
+    let fav = vec_has_str(s.state.favs.clone(), f.id.clone())
+    let art_w = cw - 20.0
+    let art_h: f32 = if cw < 190.0 { 106.0 } else if cw < 235.0 { 122.0 } else { 140.0 }
+    let gpt: f32 = if cw < 190.0 { 34.0 } else { 42.0 }
+    let maxc = clamp_u(((art_w - 30.0) / 7.6).to_u64(), 8u64, 40u64)
+    let maxc2 = clamp_u((art_w / 5.9).to_u64(), 12u64, 48u64)
+    let st = food_card_s(mut v, p)
+    v.col("fc-${f.id}", ui.Box { style: st, w: .Fixed { pt: cw }, h: .Hug, gap: 8.0 }, |mut v| {
+        v.on_click(Msg.OpenSheet { id: f.id.clone() })
+        food_art(mut v, "tile-${f.id}", f.tone, art_w, art_h, f.ml.clone(), gpt, 13.0)
+        v.row("nr", ui.Box { w: .Fill, h: .Hug, gap: 6.0, align: .Center }, |mut v| {
+            tx(mut v, "nm", truncate(f.name.clone(), maxc), 14.0, ui.FACE_SEMIBOLD, p.text)
+            v.spacer("sp", .Fill, .Fixed { pt: 1.0 })
+            let sst = star_s(mut v, p, fav)
+            v.button_box("fav-${f.id}", if fav { "★" } else { "☆" }, .Fixed { pt: 26.0 }, .Fixed { pt: 26.0 }, sst, Msg.ToggleFav { id: f.id.clone() })
+        })
+        let sub: str = ""
+        sub.push(f.cat.clone())
+        sub.push(" · ")
+        sub.push(f.serving.clone())
+        tx(mut v, "sub", truncate(sub, maxc2), 11.0, ui.FACE_REGULAR, p.muted)
+        v.row("br", ui.Box { w: .Fill, h: .Hug, gap: 6.0, align: .Center }, |mut v| {
+            tx(mut v, "mac", "P${fmt_trim(f.p, 0u8)} C${fmt_trim(f.c, 0u8)} F${fmt_trim(f.f, 0u8)}", 10.5, ui.FACE_REGULAR, p.faint)
+            v.spacer("sp", .Fill, .Fixed { pt: 1.0 })
+            tx(mut v, "kc", "${fmt(f.kcal)} kcal", 13.5, ui.FACE_SEMIBOLD, p.accent2)
+        })
+    })
+}
+
+fn recent_strip(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32) {
+    let labels: Vec<str> = []
+    let rids = recent_food_ids(s.state.clone(), s.date.clone(), 10u64)
+    for i in 0..rids.len() {
+        if find_food_index(s.state.clone(), s.foods.clone(), rids[i].clone()) is .Some(fi) {
+            let f = food_at_index(s.state.clone(), s.foods.clone(), fi)
+            labels.push(f.name.clone())
+        }
+    }
+    if labels.len() == 0u64 { return }
+    let rows = wrap_rows(mut v, labels, 12.0, avail)
+    let rst = v.style(ui.Style {
+        bg: .Some(p.panel2)
+        hover_bg: .Some(ui.Color.mix_srgb(p.panel2, p.text, 0.08))
+        pressed_bg: .Some(p.line)
+        border_w: 1.0
+        border: .Some(p.line)
+        hover_border: .Some(p.line_hi)
+        pressed_border: .Some(p.accent)
+        color: .Some(p.text)
+        hover_color: .Some(p.text)
+        pressed_color: .Some(p.text)
+        font: ui.Font.sized(12.0, ui.FACE_MEDIUM)
+        radius: 999.0
+        pad: ui.Insets.xy(12.0, 8.0)
+        animate: true
+    })
+    v.col("recent", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }, |mut v| {
+        tx(mut v, "rl", "RECENTLY LOGGED", 10.0, ui.FACE_SEMIBOLD, p.faint)
+        for r in 0..rows.len() {
+            let row = rows[r].clone()
+            v.row("rr${r}", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                for j in 0..row.len() {
+                    let label = row[j].clone()
+                    let id: str = ""
+                    if find_food_index_by_name(s.state.clone(), s.foods.clone(), label.clone()) is .Some(fi) {
+                        id = food_at_index(s.state.clone(), s.foods.clone(), fi).id.clone()
+                    }
+                    if id.len() > 0u64 {
+                        v.button_styled("rec-${r}-${j}", label.clone(), rst, Msg.OpenSheet { id: id.clone() })
+                    }
+                }
+            })
+        }
+    })
+}
+
+pub fn foods_screen(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32, mobile: bool) {
+    let matches = filtered_foods(s.state.clone(), s.foods.clone(), s.query.clone(), s.active_cat.clone(), s.sort_mode)
+    let total = matches.len()
+    let limit = s.food_page * 90u64
+    let shown = if total < limit { total } else { limit }
+    v.col("foods", ui.Box { w: .Fill, h: .Hug, gap: 14.0 }, |mut v| {
+        // prompt bar
+        v.row("searchrow", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+            search_bar(mut v, p, "search", "Search dishes, categories, servings…", s.query.clone(), |move value| Msg.SetQuery { value })
+            if !mobile {
+                btn(mut v, p, "addcustom", "＋ Custom food", 2, Msg.OpenCustom)
+                btn(mut v, p, "barcode", "|||  Barcode", 2, Msg.OpenBarcode)
+            }
+        })
+        if mobile {
+            v.row("mobact", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                let aw = (avail - 8.0) / 2.0
+                let ast = btn_style(mut v, p, 2, 13.0)
+                v.button_box("addcustom", "＋ Custom food", .Fixed { pt: aw }, .Fixed { pt: 40.0 }, ast, Msg.OpenCustom)
+                v.button_box("barcode", "|||  Barcode lookup", .Fixed { pt: aw }, .Fixed { pt: 40.0 }, ast, Msg.OpenBarcode)
+            })
+        }
+        // sort
+        v.col("sortcol", ui.Box { w: .Fill, h: .Hug, gap: 6.0 }, |mut v| {
+            tx(mut v, "sl", "SORT BY", 10.0, ui.FACE_SEMIBOLD, p.faint)
+            let slabels: Vec<str> = ["Default".clone(), "Lowest kcal".clone(), "Highest kcal".clone(), "High protein".clone()]
+            let srows = wrap_rows(mut v, slabels, 12.0, avail)
+            for r in 0..srows.len() {
+                let row = srows[r].clone()
+                v.row("sr${r}", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                    for j in 0..row.len() {
+                        let label = row[j].clone()
+                        let mode = sort_index(label.clone())
+                        chip_sm(mut v, p, "sort-${mode}", label.clone(), s.sort_mode == mode, Msg.SetSort { mode })
+                    }
+                })
+            }
+        })
+        // categories
+        let clabels: Vec<str> = []
+        for i in 0..CATS.len() { clabels.push(CATS[i].clone()) }
+        let crows = wrap_rows(mut v, clabels, 12.5, avail)
+        v.col("cats", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }, |mut v| {
+            for r in 0..crows.len() {
+                let row = crows[r].clone()
+                v.row("cr${r}", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                    for j in 0..row.len() {
+                        let label = row[j].clone()
+                        let act = s.active_cat == label
+                        let cs = chip_style(mut v, p, act, 12.5)
+                        v.button_styled("cat-${r}-${j}", label.clone(), cs, Msg.SetCat { cat: label.clone() })
+                    }
+                })
+            }
+        })
+        // recent strip
+        if s.active_cat == "All" && std.text.trim(s.query.clone()).len() == 0u64 {
+            recent_strip(mut v, s.clone(), p, avail)
+        }
+        // results meta
+        v.row("reshead", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .SpaceBetween }, |mut v| {
+            if total == 0u64 {
+                tx(mut v, "cnt", "No dishes found", 12.5, ui.FACE_MEDIUM, p.muted)
+            } else {
+                tx(mut v, "cnt", "${fmt_i(total.to_i64())} dishes · showing ${fmt_i(shown.to_i64())}", 12.5, ui.FACE_MEDIUM, p.muted)
+            }
+            if std.text.trim(s.query.clone()).len() > 0u64 {
+                btn_pt(mut v, p, "clr", "Clear search", 2, 11.5, Msg.SetQuery { value: "" })
+            } else if s.active_cat != "All" {
+                btn_pt(mut v, p, "clr", "Show all", 2, 11.5, Msg.SetCat { cat: "All".clone() })
+            }
+        })
+        if total == 0u64 {
+            let est = card_s(mut v, p, 22.0, 20.0, 30.0)
+            v.col("noresult", ui.Box { style: est, w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                let ico = v.style(ui.Style { bg: .Some(p.panel2), corners: .Circle })
+                v.col("ico", ui.Box { style: ico, w: .Fixed { pt: 58.0 }, h: .Fixed { pt: 58.0 }, align: .Center, justify: .Center }, |mut v| {
+                    tx(mut v, "e", "🔎", 23.0, ui.FACE_REGULAR, p.text)
+                })
+                tx(mut v, "t", "Nothing matches that search", 16.0, ui.FACE_SEMIBOLD, p.text)
+                txwc(mut v, "s", "Try a shorter word, a different category, or save your own version of the dish.", 12.5, ui.FACE_REGULAR, p.muted)
+                v.row("nb", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                    btn(mut v, p, "clr1", "Clear search", 1, Msg.SetQuery { value: "" })
+                    btn(mut v, p, "clr2", "Browse all dishes", 0, Msg.SetCat { cat: "All".clone() })
+                })
+            })
+        } else {
+            let gap = 12.0
+            let cols: u64 = if avail >= 980.0 { 4u64 } else if avail >= 700.0 { 3u64 } else { 2u64 }
+            let cw = (avail - gap * (cols - 1u64).to_f32()) / cols.to_f32()
+            let nrows = (shown + cols - 1u64) / cols
+            for r in 0..nrows {
+                v.row("frow-${r}", ui.Box { w: .Fill, h: .Hug, gap, align: .Start }, |mut v| {
+                    for c in 0..cols {
+                        let idx = r * cols + c
+                        if idx < shown {
+                            let fi = matches[idx]
+                            let f = food_at_index(s.state.clone(), s.foods.clone(), fi)
+                            food_card(mut v, s.clone(), p, f, cw)
+                        }
+                    }
+                })
+            }
+            if total > shown {
+                let rem = total - shown
+                let bw = if avail < 340.0 { avail } else { 340.0 }
+                v.row("more", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .Center, pad: ui.Insets.xy(0.0, 6.0) }, |mut v| {
+                    let mst = btn_style(mut v, p, 2, 13.5)
+                    v.button_box("morebtn", "Show ${fmt_i(rem.to_i64())} more dishes", .Fixed { pt: bw }, .Fixed { pt: 44.0 }, mst, Msg.ShowMore)
+                })
+            }
+        }
+    })
+}

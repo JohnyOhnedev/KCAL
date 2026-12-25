@@ -1,0 +1,563 @@
+/// Overlay layers: food detail sheet, custom-food editor, sleep logger, barcode lookup and toast.
+namespace kcal
+
+fn minf(a: f32, b: f32) -> f32 { if a < b { a } else { b } }
+
+fn modal_card_s(mut v: ui.View<Msg>, p: Pal, radius: f32) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(p.bg2)
+        border_w: 1.0
+        border: .Some(p.line_hi)
+        radius: radius
+        shadow_blur: 46.0
+        shadow_dy: 18.0
+        shadow_alpha: 0.5
+        animate: true
+    })
+}
+
+fn modal_content_s(mut v: ui.View<Msg>) -> ui.StyleId {
+    v.style(ui.Style { overlay: true, blocks_input: false })
+}
+
+fn modal_layer_begin(mut v: ui.View<Msg>, layer_key: str, bd_key: str, move close: Msg) {
+    let lay_st = v.style(ui.Style { overlay: true, blocks_input: true })
+    let bd_st = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x000000u32, 0.60))
+        animate: true
+    })
+    v.stack(layer_key, ui.Box { style: lay_st, w: .Fill, h: .Fill }, |mut v| {
+        v.rect(bd_key, ui.Box { style: bd_st, w: .Fill, h: .Fill })
+        v.on_click(close)
+    })
+}
+
+fn dot_btn_s(mut v: ui.View<Msg>, p: Pal, active: bool, active_color: ui.Color, fg_normal: ui.Color, pt: f32) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(p.panel2)
+        hover_bg: .Some(ui.Color.mix_srgb(p.panel2, p.text, 0.10))
+        pressed_bg: .Some(p.line)
+        border_w: 1.0
+        border: .Some(if active { ui.Color.mix_srgb(p.line, active_color, 0.45) } else { p.line })
+        hover_border: .Some(ui.Color.mix_srgb(p.line, p.text, 0.25))
+        pressed_border: .Some(p.accent)
+        color: .Some(if active { active_color } else { fg_normal })
+        hover_color: .Some(if active { active_color } else { p.text })
+        pressed_color: .Some(active_color)
+        font: ui.Font.aligned(pt, ui.FACE_MEDIUM, ui.TextAlign.Center)
+        text_align: .Some(ui.TextAlign.Center)
+        text_trim: ui.TextTrim.Cap
+        radius: 999.0
+        pad: ui.Insets.zero()
+        animate: true
+    })
+}
+
+// ---- Food detail sheet -------------------------------------------------------
+
+fn sheet_tile(mut v: ui.View<Msg>, p: Pal, key: str, w: f32, label: str, value: str, sub: str, color: ui.Color) {
+    let st = v.style(ui.Style {
+        bg: .Some(p.panel2)
+        border_w: 1.0
+        border: .Some(p.line)
+        radius: 14.0
+        pad: ui.Insets.xy(10.0, 9.0)
+    })
+    v.col(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Hug, gap: 2.0 }, |mut v| {
+        tx(mut v, "l", label, 10.0, ui.FACE_MEDIUM, p.muted)
+        tx(mut v, "v", value, 17.0, ui.FACE_BOLD, color)
+        tx(mut v, "s", sub, 10.0, ui.FACE_REGULAR, p.faint)
+    })
+}
+
+fn qty_index(q: f64) -> u64 {
+    if (q - 0.5).abs() < 0.01 { 0u64 } else if (q - 1.0).abs() < 0.01 { 1u64 } else if (q - 1.5).abs() < 0.01 { 2u64 } else if (q - 2.0).abs() < 0.01 { 3u64 } else { 9u64 }
+}
+
+fn food_sheet_body(mut v: ui.View<Msg>, s: App, p: Pal, f: Food, inner_w: f32, mobile: bool) {
+    let sg = serving_grams_of(f.clone())
+    let g = parse_f64(s.sheet_grams.clone())
+    let weighed = g > 0.0
+    let eff: f64 = if weighed && sg > 0.0 { g / sg } else if weighed { 1.0 } else { s.sheet_qty }
+    let fav = vec_has_str(s.state.favs.clone(), f.id.clone())
+    let kc = f.kcal * eff
+    let pp = f.p * eff
+    let cc = f.c * eff
+    let ff = f.f * eff
+    let fib = f.fibre * eff
+    let sug = f.sugar * eff
+    let sod = f.sodium * eff
+    let mt = macro_targets(s.state.clone())
+    let goal = s.state.goal
+    let gap = 8.0
+
+    // header
+    v.row("sheet-head", ui.Box { w: .Fill, h: .Hug, gap: 12.0, align: .Start }, |mut v| {
+        food_art(mut v, "sheet-art", f.tone, 68.0, 68.0, f.ml.clone(), 28.0, 16.0)
+        v.col("sheet-title", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }, |mut v| {
+            tx(mut v, "kick", "DISH DETAILS", 9.5, ui.FACE_SEMIBOLD, p.accent)
+            txw(mut v, "nm", f.name.clone(), 19.0, ui.FACE_BOLD, p.text)
+            let sub: str = ""
+            sub.push(f.cat.clone())
+            sub.push(" · ")
+            sub.push(f.serving.clone())
+            txw(mut v, "sub", sub, 11.5, ui.FACE_MEDIUM, p.muted)
+        })
+        let fst = dot_btn_s(mut v, p, fav, p.accent2, p.muted, 16.0)
+        v.button_box("sheet-fav", if fav { "★" } else { "☆" }, .Fixed { pt: 38.0 }, .Fixed { pt: 38.0 }, fst, Msg.ToggleFav { id: f.id.clone() })
+        let cst = dot_btn_s(mut v, p, false, p.accent, p.muted, 14.0)
+        v.button_box("sheet-close", "✕", .Fixed { pt: 38.0 }, .Fixed { pt: 38.0 }, cst, Msg.CloseSheet)
+    })
+    if f.desc.len() > 0u64 {
+        txw(mut v, "sheet-desc", f.desc.clone(), 12.5, ui.FACE_REGULAR, p.muted)
+    }
+    // macro tiles
+    let tw4 = (inner_w - gap * 3.0) / 4.0
+    let kpct = if goal > 0.0 { kc / goal * 100.0 } else { 0.0 }
+    let ppct = if mt.p > 0.0 { pp / mt.p * 100.0 } else { 0.0 }
+    let cpct = if mt.c > 0.0 { cc / mt.c * 100.0 } else { 0.0 }
+    let fpct = if mt.f > 0.0 { ff / mt.f * 100.0 } else { 0.0 }
+    v.row("sheet-macros", ui.Box { w: .Fill, h: .Hug, gap, align: .Start }, |mut v| {
+        sheet_tile(mut v, p, "st-kc", tw4, "Calories", fmt(kc), "${fmt(kpct)}% of goal", p.text)
+        sheet_tile(mut v, p, "st-p", tw4, "Protein", "${fmt(pp)} g", "${fmt(ppct)}% of target", p.accent)
+        sheet_tile(mut v, p, "st-c", tw4, "Carbs", "${fmt(cc)} g", "${fmt(cpct)}% of target", p.accent2)
+        sheet_tile(mut v, p, "st-f", tw4, "Fat", "${fmt(ff)} g", "${fmt(fpct)}% of target", p.warn)
+    })
+    let tw3 = (inner_w - gap * 2.0) / 3.0
+    v.row("sheet-micro", ui.Box { w: .Fill, h: .Hug, gap, align: .Start }, |mut v| {
+        sheet_tile(mut v, p, "st-fib", tw3, "Fibre", "${fmt(fib)} g", "per portion", p.good)
+        sheet_tile(mut v, p, "st-sug", tw3, "Sugar", "${fmt(sug)} g", "per portion", p.text)
+        sheet_tile(mut v, p, "st-sod", tw3, "Sodium", "${fmt(sod)} mg", "per portion", p.text)
+    })
+    if sg > 0.0 {
+        let per: str = "Per 100 g · ${fmt(f.kcal * 100.0 / sg)} kcal · P ${fmt_trim(f.p * 100.0 / sg, 1u8)} g · C ${fmt_trim(f.c * 100.0 / sg, 1u8)} g · F ${fmt_trim(f.f * 100.0 / sg, 1u8)} g"
+        txw(mut v, "per100", per, 11.0, ui.FACE_REGULAR, p.faint)
+    }
+    divider(mut v, p, "sheet-div1")
+    // portion
+    v.col("portion", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }, |mut v| {
+        tx(mut v, "pk", "PORTION", 10.0, ui.FACE_SEMIBOLD, p.faint)
+        let qvals: [f64; 4] = [0.5, 1.0, 1.5, 2.0]
+        let qlabs: [str; 4] = ["½ ×", "1 ×", "1½ ×", "2 ×"]
+        v.row("qchips", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+            for i in 0..4u64 {
+                let qv = qvals[i]
+                let on = !weighed && qty_index(s.sheet_qty) == i
+                let cs = chip_style(mut v, p, on, 13.0)
+                v.button_styled("qty-${i}", qlabs[i].clone(), cs, Msg.SetSheetQty { qty: qv })
+            }
+        })
+        v.row("gramrow", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+            let gl: str = if weighed && sg > 0.0 {
+                "Weighing ${fmt_trim(g, 0u8)} g ≈ ${fmt_trim(eff, 2u8)} × serving"
+            } else if weighed {
+                "Weighing ${fmt_trim(g, 0u8)} g"
+            } else {
+                "or weigh it in grams"
+            }
+            txw(mut v, "gl", gl, 11.5, ui.FACE_MEDIUM, if weighed { p.accent } else { p.muted })
+            let gfld = fld_s(mut v, p, 12.0)
+            let gspec = ui.FieldSpec { w: .Fixed { pt: 128.0 }, h: .Fixed { pt: 40.0 }, style: gfld }
+            v.field("sheet-grams", "e.g. 120", s.sheet_grams.clone(), gspec, |move value| Msg.SetSheetGrams { value })
+        })
+    })
+    // meal
+    v.col("meal", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }, |mut v| {
+        tx(mut v, "mk", "MEAL", 10.0, ui.FACE_SEMIBOLD, p.faint)
+        v.row("mchips", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+            for i in 0..4u64 {
+                let ml = MEALS[i].clone()
+                let on = s.sheet_meal == ml
+                let cs = chip_style(mut v, p, on, 12.5)
+                v.button_styled("meal-${i}", ml.clone(), cs, Msg.SetSheetMeal { meal: ml.clone() })
+            }
+        })
+    })
+    if f.custom {
+        let cw2 = (inner_w - 8.0) / 2.0
+        v.row("sheet-custom", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+            btn_box(mut v, p, "sheet-edit", "✎  Edit custom food", cw2, 38.0, 2, 12.5, Msg.EditCustom { id: f.id.clone() })
+            btn_box(mut v, p, "sheet-delete", "Delete custom food", cw2, 38.0, 3, 12.5, Msg.DeleteCustom { id: f.id.clone() })
+        })
+    }
+    // actions
+    v.row("sheet-actions", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+        let cancel_w: f32 = if mobile { 92.0 } else { 104.0 }
+        let add_w = inner_w - 8.0 - cancel_w
+        btn_box(mut v, p, "sheet-add", "Add to ${s.sheet_meal} · ${fmt(kc)} kcal", add_w, 46.0, 0, 14.0, Msg.AddFromSheet)
+        btn_box(mut v, p, "sheet-cancel", "Cancel", cancel_w, 46.0, 1, 13.0, Msg.CloseSheet)
+    })
+}
+
+fn food_sheet(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32, vh: f32, mobile: bool) {
+    if find_food_index(s.state.clone(), s.foods.clone(), s.sheet_food.clone()) is .Some(idx) {
+        let f = food_at_index(s.state.clone(), s.foods.clone(), idx)
+        modal_layer_begin(mut v, "sheet-layer", "sheet-bd", Msg.CloseSheet)
+        let mw: f32 = if mobile { avail } else { minf(600.0, avail - 48.0) }
+        let pad: f32 = if mobile { 18.0 } else { 22.0 }
+        let inner_w = mw - pad * 2.0
+        let max_h = vh - 36.0
+        let card_st = modal_card_s(mut v, p, if mobile { 26.0 } else { 26.0 })
+        let pos = if mobile { ui.Justify.End } else { ui.Justify.Center }
+        let outer_pad = if mobile {
+            ui.Insets { left: 0.0, right: 0.0, top: 24.0, bottom: 0.0 }
+        } else {
+            ui.Insets.all(18.0)
+        }
+        v.col("sheet-align", ui.Box { style: modal_content_s(mut v), w: .Fill, h: .Fill, justify: pos, align: .Center, pad: outer_pad }, |mut v| {
+            v.col("sheet-card", ui.Box {
+                style: card_st
+                w: .Fixed { pt: mw }
+                h: .Hug
+            }, |mut v| {
+                let body_pad = pad
+                if max_h < 660.0 {
+                    v.scroll("sheet-scroll", ui.Box { w: .Fill, h: .Fixed { pt: max_h }, pad: ui.Insets.all(body_pad) }, |mut v| {
+                        v.col("sheet-body", ui.Box { w: .Fill, h: .Hug, gap: 12.0 }, |mut v| {
+                            // mobile handle
+                            if mobile {
+                                v.row("handle-row", ui.Box { w: .Fill, h: .Hug, justify: .Center }, |mut v| {
+                                    let hst = v.style(ui.Style { bg: .Some(p.line_hi), radius: 999.0 })
+                                    v.rect("handle", ui.Box { style: hst, w: .Fixed { pt: 44.0 }, h: .Fixed { pt: 4.0 } })
+                                })
+                            }
+                            food_sheet_body(mut v, s.clone(), p, f.clone(), inner_w, mobile)
+                        })
+                    })
+                } else {
+                    v.col("sheet-body", ui.Box { w: .Fill, h: .Hug, gap: 12.0, pad: ui.Insets { left: body_pad, right: body_pad, top: if mobile { 12.0 } else { 20.0 }, bottom: if mobile { 22.0 } else { 20.0 } } }, |mut v| {
+                        if mobile {
+                            v.row("handle-row", ui.Box { w: .Fill, h: .Hug, justify: .Center }, |mut v| {
+                                let hst = v.style(ui.Style { bg: .Some(p.line_hi), radius: 999.0 })
+                                v.rect("handle", ui.Box { style: hst, w: .Fixed { pt: 44.0 }, h: .Fixed { pt: 4.0 } })
+                            })
+                        }
+                        food_sheet_body(mut v, s.clone(), p, f.clone(), inner_w, mobile)
+                    })
+                }
+            })
+        })
+    }
+}
+
+// ---- Custom food editor ------------------------------------------------------
+
+fn m_field_cell(mut v: ui.View<Msg>, p: Pal, key: str, label: str, placeholder: str, value: str, w: f32, send: |move str| -> Msg) {
+    let fld = fld_s(mut v, p, 12.0)
+    v.col(key, ui.Box { w: .Fixed { pt: w }, h: .Hug, gap: 5.0 }, |mut v| {
+        tx(mut v, "l", label, 11.0, ui.FACE_MEDIUM, p.muted)
+        let spec = ui.FieldSpec { w: .Fill, h: .Fixed { pt: 42.0 }, style: fld }
+        v.field("${key}-f", placeholder, value, spec, send)
+    })
+}
+
+fn custom_body(mut v: ui.View<Msg>, s: App, p: Pal, inner_w: f32) {
+    let gap = 10.0
+    let full: f32 = inner_w
+    // name
+    m_field_cell(mut v, p, "cf-name", "Name *", "e.g. Amma’s fish curry", s.custom_name.clone(), full, |move value| Msg.CustomName { value })
+    // serving + grams
+    let gw: f32 = 116.0
+    let sw = inner_w - gw - gap
+    v.row("cf-row-serv", ui.Box { w: .Fill, h: .Hug, gap, align: .Start }, |mut v| {
+        m_field_cell(mut v, p, "cf-serving", "Serving label", "1 bowl (200 g)", s.custom_serving.clone(), sw, |move value| Msg.CustomServing { value })
+        m_field_cell(mut v, p, "cf-grams", "Grams (optional)", "e.g. 200", s.custom_grams.clone(), gw, |move value| Msg.CustomGrams { value })
+    })
+    // kcal / P / C
+    let w3 = (inner_w - gap * 2.0) / 3.0
+    v.row("cf-row-mac1", ui.Box { w: .Fill, h: .Hug, gap, align: .Start }, |mut v| {
+        m_field_cell(mut v, p, "cf-kcal", "Calories (kcal) *", "e.g. 320", s.custom_kcal.clone(), w3, |move value| Msg.CustomKcal { value })
+        m_field_cell(mut v, p, "cf-p", "Protein g", "12", s.custom_p.clone(), w3, |move value| Msg.CustomP { value })
+        m_field_cell(mut v, p, "cf-c", "Carbs g", "30", s.custom_c.clone(), w3, |move value| Msg.CustomC { value })
+    })
+    // fat / fibre / sugar
+    v.row("cf-row-mac2", ui.Box { w: .Fill, h: .Hug, gap, align: .Start }, |mut v| {
+        m_field_cell(mut v, p, "cf-f", "Fat g", "10", s.custom_f.clone(), w3, |move value| Msg.CustomF { value })
+        m_field_cell(mut v, p, "cf-fibre", "Fibre g", "2", s.custom_fibre.clone(), w3, |move value| Msg.CustomFibre { value })
+        m_field_cell(mut v, p, "cf-sugar", "Sugar g", "4", s.custom_sugar.clone(), w3, |move value| Msg.CustomSugar { value })
+    })
+    // sodium + category
+    let cw = inner_w - w3 - gap
+    v.row("cf-row-cat", ui.Box { w: .Fill, h: .Hug, gap, align: .Start }, |mut v| {
+        m_field_cell(mut v, p, "cf-sodium", "Sodium mg", "300", s.custom_sodium.clone(), w3, |move value| Msg.CustomSodium { value })
+        v.col("cf-cat", ui.Box { w: .Fixed { pt: cw }, h: .Hug, gap: 5.0 }, |mut v| {
+            tx(mut v, "l", "Category", 11.0, ui.FACE_MEDIUM, p.muted)
+            v.row("cf-cat-row", ui.Box { w: .Fill, h: .Hug, gap: 6.0, align: .Center }, |mut v| {
+                btn_box(mut v, p, "cf-cat-m", "‹", 40.0, 42.0, 2, 18.0, Msg.CustomCatStep { delta: -1i64 })
+                let pst = v.style(ui.Style {
+                    bg: .Some(p.panel2)
+                    border_w: 1.0
+                    border: .Some(p.line)
+                    radius: 12.0
+                    font: ui.Font.aligned(13.0, ui.FACE_SEMIBOLD, ui.TextAlign.Center)
+                    color: .Some(p.text)
+                    text_align: .Some(ui.TextAlign.Center)
+                    text_trim: ui.TextTrim.Cap
+                })
+                let valw = cw - 92.0
+                v.text_box("cf-cat-val", s.custom_cat.clone(), .Fixed { pt: valw }, .Fixed { pt: 42.0 }, pst)
+                btn_box(mut v, p, "cf-cat-p", "›", 40.0, 42.0, 2, 18.0, Msg.CustomCatStep { delta: 1i64 })
+            })
+        })
+    })
+    para(mut v, "cf-note", "Calories are required — everything else is optional. If you add grams, KCAL can later scale the portion by weight.", 11.0, ui.FACE_REGULAR, p.faint, inner_w)
+    v.row("cf-actions", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+        let save_w = inner_w - 8.0 - 104.0
+        let edit = s.custom_edit_id.len() > 0u64
+        btn_box(mut v, p, "cf-save", if edit { "Save changes" } else { "Save food" }, save_w, 46.0, 0, 14.0, Msg.SaveCustom)
+        btn_box(mut v, p, "cf-cancel", "Cancel", 104.0, 46.0, 1, 13.0, Msg.CloseCustom)
+    })
+}
+
+fn custom_modal(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32, vh: f32, mobile: bool) {
+    modal_layer_begin(mut v, "custom-layer", "custom-bd", Msg.CloseCustom)
+    let mw: f32 = if mobile { avail - 20.0 } else { minf(640.0, avail - 56.0) }
+    let pad: f32 = if mobile { 18.0 } else { 22.0 }
+    let inner_w = mw - pad * 2.0
+    let max_h = vh - 40.0
+    let card_st = modal_card_s(mut v, p, 26.0)
+    let edit = s.custom_edit_id.len() > 0u64
+    v.col("custom-align", ui.Box { style: modal_content_s(mut v), w: .Fill, h: .Fill, justify: .Center, align: .Center, pad: ui.Insets.all(if mobile { 10.0 } else { 20.0 }) }, |mut v| {
+        v.col("custom-card", ui.Box { style: card_st, w: .Fixed { pt: mw }, h: .Hug, pad: ui.Insets.all(pad) }, |mut v| {
+            v.row("cf-head", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+                v.col("cf-ht", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }, |mut v| {
+                    tx(mut v, "k", "MY OWN FOOD · SAVED ON THIS PHONE", 9.5, ui.FACE_SEMIBOLD, p.accent2)
+                    txw(mut v, "t", if edit { "Edit custom food" } else { "Add a custom food" }, 21.0, ui.FACE_BOLD, p.text)
+                })
+                let cst = dot_btn_s(mut v, p, false, p.accent, p.muted, 14.0)
+                v.button_box("cf-close", "✕", .Fixed { pt: 36.0 }, .Fixed { pt: 36.0 }, cst, Msg.CloseCustom)
+            })
+            if max_h < 680.0 {
+                v.scroll("cf-scroll", ui.Box { w: .Fill, h: .Fixed { pt: max_h - 130.0 } }, |mut v| {
+                    custom_body(mut v, s.clone(), p, inner_w)
+                })
+            } else {
+                custom_body(mut v, s.clone(), p, inner_w)
+            }
+        })
+    })
+}
+
+// ---- Sleep logger ------------------------------------------------------------
+
+fn fmt_hhmm(h: i64, m: i64) -> str { "${pad2(h)}:${pad2(m)}" }
+
+fn time_pill_s(mut v: ui.View<Msg>, p: Pal) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(p.panel2)
+        border_w: 1.0
+        border: .Some(p.line)
+        radius: 10.0
+        font: ui.Font.aligned(15.0, ui.FACE_SEMIBOLD, ui.TextAlign.Center)
+        color: .Some(p.text)
+        text_align: .Some(ui.TextAlign.Center)
+        text_trim: ui.TextTrim.Cap
+    })
+}
+
+fn time_row(mut v: ui.View<Msg>, p: Pal, key: str, label: str, h: i64, mi: i64, field_h: u64, field_m: u64) {
+    let pst = time_pill_s(mut v, p)
+    v.col(key, ui.Box { w: .Fill, h: .Hug, gap: 5.0 }, |mut v| {
+        tx(mut v, "l", label, 11.5, ui.FACE_MEDIUM, p.muted)
+        v.row("${key}-r", ui.Box { w: .Fill, h: .Hug, gap: 6.0, align: .Center }, |mut v| {
+            btn_box(mut v, p, "${key}-hm", "−", 38.0, 40.0, 2, 17.0, Msg.SleepStep { field: field_h, delta: -1i64 })
+            v.text_box("${key}-hv", pad2(h), .Fixed { pt: 44.0 }, .Fixed { pt: 40.0 }, pst)
+            btn_box(mut v, p, "${key}-hp", "+", 38.0, 40.0, 2, 17.0, Msg.SleepStep { field: field_h, delta: 1i64 })
+            tx(mut v, "colon", ":", 17.0, ui.FACE_SEMIBOLD, p.muted)
+            btn_box(mut v, p, "${key}-mm", "−", 38.0, 40.0, 2, 17.0, Msg.SleepStep { field: field_m, delta: -1i64 })
+            v.text_box("${key}-mv", pad2(mi), .Fixed { pt: 44.0 }, .Fixed { pt: 40.0 }, pst)
+            btn_box(mut v, p, "${key}-mp", "+", 38.0, 40.0, 2, 17.0, Msg.SleepStep { field: field_m, delta: 1i64 })
+        })
+    })
+}
+
+fn sleep_modal(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32, vh: f32, mobile: bool) {
+    modal_layer_begin(mut v, "sleep-layer", "sleep-bd", Msg.CloseSleep)
+    let mw: f32 = if mobile { avail - 20.0 } else { minf(480.0, avail - 56.0) }
+    let pad: f32 = if mobile { 18.0 } else { 22.0 }
+    let inner_w = mw - pad * 2.0
+    let card_st = modal_card_s(mut v, p, 26.0)
+    let bed = fmt_hhmm(s.sleep_bed_h, s.sleep_bed_m)
+    let wake = fmt_hhmm(s.sleep_wake_h, s.sleep_wake_m)
+    let mins = sleep_minutes(bed.clone(), wake.clone())
+    let goal_h = s.state.sleep_goal_h
+    let goal_m = (goal_h * 60.0).round().to_i64()
+    let met = mins >= goal_m
+    let qlabs: [str; 5] = ["Rough", "Light", "Okay", "Good", "Deep"]
+    // precompute chip widths so five fit on one row
+    let cgap = 6.0
+    let chip_w = (inner_w - cgap * 4.0) / 5.0
+    v.col("sleep-align", ui.Box { style: modal_content_s(mut v), w: .Fill, h: .Fill, justify: .Center, align: .Center, pad: ui.Insets.all(if mobile { 10.0 } else { 20.0 }) }, |mut v| {
+        v.col("sleep-card", ui.Box { style: card_st, w: .Fixed { pt: mw }, h: .Hug, pad: ui.Insets.all(pad) }, |mut v| {
+            v.row("sl-head", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+                v.col("sl-ht", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }, |mut v| {
+                    tx(mut v, "k", "😴  SLEEP LOG · LAST NIGHT", 9.5, ui.FACE_SEMIBOLD, p.accent)
+                    txw(mut v, "t", "How did you sleep?", 21.0, ui.FACE_BOLD, p.text)
+                })
+                let cst = dot_btn_s(mut v, p, false, p.accent, p.muted, 14.0)
+                v.button_box("sl-close", "✕", .Fixed { pt: 36.0 }, .Fixed { pt: 36.0 }, cst, Msg.CloseSleep)
+            })
+            time_row(mut v, p, "sl-bed", "Bedtime", s.sleep_bed_h, s.sleep_bed_m, 0u64, 1u64)
+            time_row(mut v, p, "sl-wake", "Woke up", s.sleep_wake_h, s.sleep_wake_m, 2u64, 3u64)
+            // duration preview
+            let dst = v.style(ui.Style {
+                bg: .Some(ui.Color.mix_srgb(p.panel2, if met { p.good } else { p.accent }, 0.08))
+                border_w: 1.0
+                border: .Some(ui.Color.mix_srgb(p.line, if met { p.good } else { p.accent }, 0.28))
+                radius: 14.0
+                pad: ui.Insets.xy(13.0, 11.0)
+            })
+            v.row("sl-dur", ui.Box { style: dst, w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .SpaceBetween }, |mut v| {
+                v.col("sl-dl", ui.Box { w: .Hug, h: .Hug, gap: 2.0 }, |mut v| {
+                    tx(mut v, "k", "SLEEP DURATION", 9.5, ui.FACE_SEMIBOLD, p.faint)
+                    tx(mut v, "v", fmt_dur(if mins > 0i64 { mins } else { 0i64 }), 22.0, ui.FACE_BOLD, p.text)
+                })
+                v.col("sl-dr", ui.Box { w: .Hug, h: .Hug, gap: 4.0, align: .End }, |mut v| {
+                    let gp = soft_pill(mut v, p, if met { p.good } else { p.warn }, if met { p.good } else { p.warn }, 10.5)
+                    v.text_box("g", if met { "GOAL MET" } else { "BELOW GOAL" }, .Hug, .Hug, gp)
+                    tx(mut v, "g", "goal ${fmt_trim(goal_h, 0u8)}h", 11.0, ui.FACE_MEDIUM, p.muted)
+                })
+            })
+            // quality
+            v.col("sl-q", ui.Box { w: .Fill, h: .Hug, gap: 7.0 }, |mut v| {
+                tx(mut v, "qk", "HOW DID IT FEEL?", 10.0, ui.FACE_SEMIBOLD, p.faint)
+                v.row("sl-qr", ui.Box { w: .Fill, h: .Hug, gap: cgap, align: .Center }, |mut v| {
+                    for i in 0..5u64 {
+                        let qv = i + 1u64
+                        let on = s.sleep_quality == qv
+                        let cs = chip_style(mut v, p, on, 12.0)
+                        v.button_box("slq-${i}", qlabs[i].clone(), .Fixed { pt: chip_w }, .Fixed { pt: 36.0 }, cs, Msg.SleepQuality { q: qv })
+                    }
+                })
+            })
+            v.row("sl-actions", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                let save_w = inner_w - 8.0 - 96.0
+                btn_box(mut v, p, "sl-save", "Save sleep", save_w, 46.0, 0, 14.0, Msg.SaveSleep)
+                btn_box(mut v, p, "sl-cancel", "Cancel", 96.0, 46.0, 1, 13.0, Msg.CloseSleep)
+            })
+            txw(mut v, "sl-note", "Your sleep goal lives in You. Even a rough bedtime helps spot patterns.", 10.5, ui.FACE_REGULAR, p.faint)
+        })
+    })
+}
+
+// ---- Barcode lookup ----------------------------------------------------------
+
+fn barcode_modal(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32, mobile: bool) {
+    modal_layer_begin(mut v, "bc-layer", "bc-bd", Msg.CloseBarcode)
+    let mw: f32 = if mobile { avail - 20.0 } else { minf(480.0, avail - 56.0) }
+    let pad: f32 = if mobile { 18.0 } else { 22.0 }
+    let inner_w = mw - pad * 2.0
+    let card_st = modal_card_s(mut v, p, 26.0)
+    let status = s.barcode_status.clone()
+    let busy = status.len() > 0u64 && status == "Looking up on Open Food Facts…"
+    v.col("bc-align", ui.Box { style: modal_content_s(mut v), w: .Fill, h: .Fill, justify: .Center, align: .Center, pad: ui.Insets.all(if mobile { 10.0 } else { 20.0 }) }, |mut v| {
+        v.col("bc-card", ui.Box { style: card_st, w: .Fixed { pt: mw }, h: .Hug, gap: 12.0, pad: ui.Insets.all(pad) }, |mut v| {
+            v.row("bc-head", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+                let ico = v.style(ui.Style {
+                    gradient: .Some(ui.Gradient { from: p.accent, to: p.accent2, vertical: false })
+                    radius: 14.0
+                })
+                v.col("bc-ico", ui.Box { style: ico, w: .Fixed { pt: 44.0 }, h: .Fixed { pt: 44.0 }, align: .Center, justify: .Center }, |mut v| {
+                    tx(mut v, "i", "|||", 15.0, ui.FACE_BOLD, p.on_accent)
+                })
+                v.col("bc-ht", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }, |mut v| {
+                    tx(mut v, "k", "OPEN FOOD FACTS", 9.5, ui.FACE_SEMIBOLD, p.accent2)
+                    txw(mut v, "t", "Barcode lookup", 21.0, ui.FACE_BOLD, p.text)
+                })
+                let cst = dot_btn_s(mut v, p, false, p.accent, p.muted, 14.0)
+                v.button_box("bc-close", "✕", .Fixed { pt: 36.0 }, .Fixed { pt: 36.0 }, cst, Msg.CloseBarcode)
+            })
+            para(mut v, "bc-desc", "Type the digits under the barcode. KCAL looks up the product on Open Food Facts, then opens it as a custom food for you to check and save.", 12.5, ui.FACE_REGULAR, p.muted, inner_w)
+            v.col("bc-field", ui.Box { w: .Fill, h: .Hug, gap: 5.0 }, |mut v| {
+                tx(mut v, "l", "Barcode number", 11.0, ui.FACE_MEDIUM, p.muted)
+                let fld = fld_s(mut v, p, 12.0)
+                let spec = ui.FieldSpec { w: .Fill, h: .Fixed { pt: 46.0 }, style: fld }
+                v.field("bc-code", "e.g. 8901058000114", s.barcode_code.clone(), spec, |move value| Msg.BarcodeCode { value })
+            })
+            if status.len() > 0u64 {
+                if busy {
+                    let bst = v.style(ui.Style {
+                        bg: .Some(p.panel2)
+                        border_w: 1.0
+                        border: .Some(p.line)
+                        radius: 14.0
+                        pad: ui.Insets.xy(12.0, 10.0)
+                    })
+                    v.row("bc-status", ui.Box { style: bst, w: .Fill, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+                        spin_ring_c(mut v, "bc-spin", 20.0, 2.5, p.accent, p.track)
+                        txw(mut v, "st", status.clone(), 12.5, ui.FACE_MEDIUM, p.accent)
+                    })
+                } else {
+                    let est = v.style(ui.Style {
+                        bg: .Some(ui.Color.mix_srgb(p.panel2, p.warn, 0.10))
+                        border_w: 1.0
+                        border: .Some(ui.Color.mix_srgb(p.line, p.warn, 0.30))
+                        radius: 14.0
+                        pad: ui.Insets.xy(12.0, 10.0)
+                    })
+                    v.row("bc-status", ui.Box { style: est, w: .Fill, h: .Hug, gap: 9.0, align: .Start }, |mut v| {
+                        dot_c(mut v, p.warn, 7.0)
+                        txw(mut v, "st", status.clone(), 12.0, ui.FACE_MEDIUM, p.warn)
+                    })
+                }
+            }
+            v.row("bc-actions", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                let look_w = inner_w - 8.0 - 96.0
+                btn_box(mut v, p, "bc-lookup", if busy { "Looking up…" } else { "Look up product" }, look_w, 46.0, 0, 14.0, Msg.LookupBarcode)
+                btn_box(mut v, p, "bc-cancel", "Cancel", 96.0, 46.0, 1, 13.0, Msg.CloseBarcode)
+            })
+            para(mut v, "bc-note", "No account or key needed. Values come from public Open Food Facts data and are estimates — double-check the label when it matters.", 10.5, ui.FACE_REGULAR, p.faint, inner_w)
+        })
+    })
+}
+
+// ---- Toast -------------------------------------------------------------------
+
+fn toast_layer(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32, mobile: bool) {
+    let wrap_st = v.style(ui.Style { overlay: true, blocks_input: false })
+    let tw: f32 = if avail - 32.0 < 520.0 { avail - 32.0 } else { 520.0 }
+    let bottom: f32 = if mobile { 98.0 } else { 30.0 }
+    let card_st = v.style(ui.Style {
+        bg: .Some(ui.Color.mix_srgb(p.panel2, p.text, 0.06))
+        border_w: 1.0
+        border: .Some(p.line_hi)
+        radius: 22.0
+        shadow_blur: 26.0
+        shadow_dy: 10.0
+        shadow_alpha: 0.42
+        pad: ui.Insets.xy(15.0, 12.0)
+    })
+    v.col("toast-align", ui.Box { style: wrap_st, w: .Fill, h: .Fill, justify: .End, align: .Center, pad: ui.Insets { left: 16.0, right: 16.0, top: 0.0, bottom } }, |mut v| {
+        v.row("toast-card", ui.Box { style: card_st, w: .Fixed { pt: tw }, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+            let dot_st = v.style(ui.Style {
+                bg: .Some(p.accent)
+                corners: .Circle
+                animate: true
+            })
+            v.col("toast-dot", ui.Box { style: dot_st, w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 } }, |mut _v| {})
+            let tst = v.style(ui.Style {
+                font: ui.Font.sized(13.0, ui.FACE_MEDIUM)
+                color: .Some(p.text)
+            })
+            v.text_box("toast-text", s.toast_text.clone(), .Fill, .Hug, tst)
+        })
+    })
+}
+
+pub fn draw_overlays(mut v: ui.View<Msg>, s: App, p: Pal, avail: f32, vh: f32, mobile: bool) {
+    if s.sheet_open {
+        food_sheet(mut v, s.clone(), p, avail, vh, mobile)
+    }
+    if s.custom_open {
+        custom_modal(mut v, s.clone(), p, avail, vh, mobile)
+    }
+    if s.sleep_open {
+        sleep_modal(mut v, s.clone(), p, avail, vh, mobile)
+    }
+    if s.barcode_open {
+        barcode_modal(mut v, s.clone(), p, avail, mobile)
+    }
+    if s.toast_text.len() > 0u64 && s.toast_until > 0.0 && s.now_ms < s.toast_until {
+        toast_layer(mut v, s.clone(), p, avail, mobile)
+    }
+}

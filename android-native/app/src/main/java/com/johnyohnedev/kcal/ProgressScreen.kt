@@ -53,7 +53,7 @@ fun ProgressScreen(store: Store, version: Int = 0) {
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 204.dp),
+            .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 176.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

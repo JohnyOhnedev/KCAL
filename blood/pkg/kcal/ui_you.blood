@@ -163,7 +163,7 @@ fn profile_card(mut v: ui.View<Msg>, s: App, p: Pal, inner_w: f32) {
 fn update_card(mut v: ui.View<Msg>, s: App, p: Pal, inner_w: f32, mobile: bool) {
     let pad: f32 = if inner_w < 600.0 { 16.0 } else { 20.0 }
     let st = you_card_s(mut v, p, pad)
-    let status: str = if s.update_status.len() > 0u64 { s.update_status.clone() } else { "You’re on KCAL v${APP_VERSION} — tap Check to look for a newer release." }
+    let status: str = if s.update_status.len() > 0u64 { s.update_status.clone() } else { "You’re on KCAL v2.0.0 — tap Check to look for a newer release." }
     let inst: str = if s.is_standalone {
         "KCAL is installed — you’re running the app on your home screen."
     } else if s.is_ios {
@@ -174,7 +174,7 @@ fn update_card(mut v: ui.View<Msg>, s: App, p: Pal, inner_w: f32, mobile: bool) 
         "Open KCAL in Chrome (Android) or Safari (iPhone) to add it to your home screen."
     }
     v.col("updcard", ui.Box { style: st, w: .Fill, h: .Hug, gap: 12.0 }, |mut v| {
-        card_title(mut v, p, "App & updates", "v${APP_VERSION}")
+        card_title(mut v, p, "App & updates", "v2.0.0")
         // update row
         if mobile {
             v.col("updrow", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }, |mut v| {
@@ -534,7 +534,7 @@ fn about_card(mut v: ui.View<Msg>, p: Pal, inner_w: f32) {
             para(mut v, "ab", "No app can know your exact calories — home cooking varies by oil, coconut and portion, easily ±15%. For the closest tracking: weigh food in grams (open a food → type grams), use labels or “Custom food” for packaged items, and log cooking oil honestly. Consistency beats false precision.", 12.0, ui.FACE_REGULAR, p.muted, inner_w - pad * 2.0)
         })
         v.row("foot", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, justify: .SpaceBetween }, |mut v| {
-            tx(mut v, "ver", "KCAL v${APP_VERSION}", 11.5, ui.FACE_SEMIBOLD, p.muted)
+            tx(mut v, "ver", "KCAL v2.0.0", 11.5, ui.FACE_SEMIBOLD, p.muted)
             tx(mut v, "ml", "സ്വന്തം വീടിന്റെ ഭക്ഷണം", 11.5, ui.FACE_MEDIUM, p.faint)
         })
     })

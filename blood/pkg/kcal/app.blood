@@ -823,8 +823,7 @@ fn run_update_check(mut s: App) {
     s.update_available = false
     s.update_url = ""
     s.want_http = true
-    // The source repo is private; the public releases-only mirror is readable without auth.
-    s.http_req_url = "https://api.github.com/repos/JohnyOhnedev/KCAL-updates/releases/latest"
+    s.http_req_url = "https://api.github.com/repos/JohnyOhnedev/KCAL/releases/latest"
     s.http_req_mode = 1u64
     s.http_req_timeout = 15000.0
 }
@@ -833,7 +832,7 @@ fn handle_update_response(mut s: App, body: str) {
     s.state.last_update_check = s.now_ms
     let latest: str = ""
     let notes: str = ""
-    let url: str = "https://github.com/JohnyOhnedev/KCAL-updates/releases/latest"
+    let url: str = "https://github.com/JohnyOhnedev/KCAL/releases/latest"
     if parse_doc(body) is .Some(doc) {
         let root = doc.root()
         if root.get("tag_name") is .Some(tag) {
@@ -849,8 +848,8 @@ fn handle_update_response(mut s: App, body: str) {
             if u.as_str() is .Some(uv) { url = uv.clone() }
         }
     }
-    if latest.len() > 0u64 && version_cmp(latest, APP_VERSION) > 0i64 {
-        s.update_status = "Update available: v${latest} (you have v${APP_VERSION})"
+    if latest.len() > 0u64 && version_cmp(latest, "2.0.0") > 0i64 {
+        s.update_status = "Update available: v${latest} (you have v2.0.0)"
         s.update_latest = latest.clone()
         s.update_note = "v${latest} is available. ${notes}"
         s.update_url = url
@@ -860,13 +859,13 @@ fn handle_update_response(mut s: App, body: str) {
         toast(mut s, t)
         s.want_vibrate = 12i32
     } else if latest.len() > 0u64 {
-        s.update_status = "You're up to date (KCAL v${APP_VERSION})"
+        s.update_status = "You're up to date (KCAL v2.0.0)"
         s.update_note = ""
         s.update_url = ""
         s.update_latest = ""
         toast(mut s, "You're on the latest version")
     } else {
-        s.update_status = "Couldn’t read the release info — you’re on v${APP_VERSION}"
+        s.update_status = "Couldn’t read the release info — you’re on v2.0.0"
         s.update_note = "Tap below to open the releases page in your browser."
         s.update_url = url
         s.update_available = true
@@ -994,9 +993,9 @@ fn poll_host(mut s: App) needs { Host } {
             s.http_mode = 0u64
             http_clear()
             if mode == 1u64 {
-                s.update_status = "Couldn’t auto-check the update channel — you’re on v${APP_VERSION}".clone()
-                s.update_note = "Check your connection, or tap below to open the releases page in your browser.".clone()
-                s.update_url = "https://github.com/JohnyOhnedev/KCAL-updates/releases/latest".clone()
+                s.update_status = "Couldn’t auto-check the repo — you’re on v2.0.0".clone()
+                s.update_note = "This repo may be private, so the in-app check can’t read it. Tap below to open the releases page in your browser.".clone()
+                s.update_url = "https://github.com/JohnyOhnedev/KCAL/releases/latest".clone()
                 s.update_available = true
                 s.state.last_update_check = s.now_ms
                 persist(s)
@@ -1008,9 +1007,7 @@ fn poll_host(mut s: App) needs { Host } {
             s.http_mode = 0u64
             http_clear()
             if mode == 1u64 {
-                s.update_status = "Couldn’t auto-check — you’re on v${APP_VERSION}".clone()
-                s.update_url = "https://github.com/JohnyOhnedev/KCAL-updates/releases/latest".clone()
-                s.update_available = true
+                s.update_status = "Couldn’t auto-check — you’re on v2.0.0".clone()
             } else if mode == 2u64 {
                 s.barcode_status = "Lookup timed out — try again".clone()
             }

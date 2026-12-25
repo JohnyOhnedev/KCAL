@@ -230,13 +230,7 @@ fun KcalApp(store: Store) {
                     Text(label, color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp, maxLines = 1)
                 }
             }
-            AnimatedVisibility(
-                visible = screen != 0,
-                enter = slideInVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) { it / 3 } + fadeIn(tween(180)),
-                exit = slideOutVertically(tween(150)) { it / 3 } + fadeOut(tween(120))
-            ) {
-                MiniTodayBar(store, version) { screen = 1 }
-            }
+            MiniTodayBar(store, version) { screen = 1 }
             GlassNavBar(screen) { screen = it }
         }
         Box(
@@ -415,7 +409,6 @@ private fun MiniTodayBar(store: Store, version: Int, onLogFood: () -> Unit) {
     val logs = remember(version) { store.logsOn(todayKey()) }
     val eaten = totalsOf(logs).kcal.roundToInt()
     val remaining = max(0, store.goal - eaten)
-    val over = eaten > store.goal
     val frac = if (store.goal > 0) (eaten.toFloat() / store.goal) else 0f
     val shape = RoundedCornerShape(99.dp)
     Box(
@@ -427,15 +420,11 @@ private fun MiniTodayBar(store: Store, version: Int, onLogFood: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
-            KcalRing(frac, 40, 4f, if (over) Clay else Turmeric) {
-                Box(Modifier.size(9.dp).clip(CircleShape).background(if (over) Clay else if (frac >= 1f) Leaf else Turmeric))
+            KcalRing(frac, 40, 4f, Turmeric) {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(if (frac >= 1f) Leaf else Turmeric))
             }
             Column(Modifier.weight(1f)) {
-                Text(
-                    if (over) "${fmtI(eaten - store.goal)} kcal over" else "${fmtI(remaining)} kcal left",
-                    fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, color = if (over) Clay else Cream,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
+                Text("${fmtI(remaining)} kcal left", fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, color = Cream, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${fmtI(eaten)} eaten · ${fmtI(store.goal)} goal", fontSize = 11.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             PrimaryPill("Log", Icons.Filled.Add, onClick = onLogFood, bg = Cream, fg = Ink, height = 36, fontSize = 13)
@@ -464,50 +453,35 @@ private fun MacroTile(label: String, value: Double, target: Int, unit: String, c
     val pulse = rememberOverPulse(over)
     val accent = if (over) OverRed else color
     val pct = if (target > 0) (value / target * 100).roundToInt() else 0
-    Box(
-        Modifier.width(150.dp).height(140.dp).clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = if (over) 0.25f + 0.18f * pulse else 0.30f), accent.copy(alpha = 0.09f), InkCard)))
-            .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.11f), Color.Transparent, accent.copy(alpha = 0.08f))))
+    Column(
+        Modifier.width(146.dp).height(132.dp).clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = if (over) 0.24f + 0.18f * pulse else 0.30f), accent.copy(alpha = 0.10f), InkCard)))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent)))
             .border(
                 1.dp,
                 Brush.verticalGradient(
                     if (over) listOf(OverRed.copy(alpha = 0.45f + 0.55f * pulse), OverRed.copy(alpha = 0.25f + 0.35f * pulse))
-                    else listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.04f))
+                    else listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.04f))
                 ),
-                RoundedCornerShape(24.dp)
+                RoundedCornerShape(22.dp)
             )
+            .padding(14.dp),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(
-            Modifier.fillMaxSize().padding(14.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.sp,
-                    color = if (over) OverRed.copy(alpha = 0.78f + 0.22f * pulse) else Cream.copy(alpha = 0.90f))
-                Box(
-                    Modifier.clip(CircleShape)
-                        .background(if (over) OverRed.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.08f))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(if (over) "OVER $pct%" else "$pct%", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold,
-                        color = if (over) OverRed.copy(alpha = 0.75f + 0.25f * pulse) else Cream.copy(alpha = 0.68f))
-                }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = if (over) OverRed.copy(alpha = 0.78f + 0.22f * pulse) else Cream.copy(alpha = 0.88f))
+            Text(if (over) "OVER $pct%" else "$pct%", fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                color = if (over) OverRed.copy(alpha = 0.7f + 0.3f * pulse) else Cream.copy(alpha = 0.6f))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(fmt(value), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
+                    color = if (over) OverRed.copy(alpha = 0.78f + 0.22f * pulse) else Cream,
+                    letterSpacing = (-0.5).sp)
+                Text("/ ${fmtI(target)}$unit", fontSize = 11.sp, color = Cream.copy(alpha = 0.62f), modifier = Modifier.padding(bottom = 3.dp))
             }
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(fmt(value), fontSize = 25.sp, fontWeight = FontWeight.ExtraBold,
-                        color = if (over) OverRed.copy(alpha = 0.80f + 0.20f * pulse) else Cream,
-                        letterSpacing = (-0.6).sp)
-                    Text("/ ${fmtI(target)}$unit", fontSize = 11.sp, color = Cream.copy(alpha = 0.62f), modifier = Modifier.padding(bottom = 4.dp))
-                }
-                KcalProgressBar(if (target > 0) (value / target).toFloat() else 0f, accent, height = 6)
-                Text(
-                    if (target <= 0) "No goal set" else if (over) "over by ${fmt(value - target)}$unit" else "${fmt(target - value)}$unit left",
-                    fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold,
-                    color = if (over) OverRed.copy(alpha = 0.78f + 0.22f * pulse) else Cream.copy(alpha = 0.50f),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-            }
+            KcalProgressBar(if (target > 0) (value / target).toFloat() else 0f, accent, height = 6)
         }
     }
 }
@@ -543,7 +517,7 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
     val recentFoods = remember(version, today) { store.recentFoods(8) }
     Column(
         Modifier.fillMaxSize().verticalScroll(scrollState)
-            .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 136.dp),
+            .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 176.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // ── Header (subtle scroll parallax — read in the draw phase only) ──
@@ -596,13 +570,10 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    KcalRing(frac, 124, 10f, if (eaten > store.goal) Clay else Turmeric) {
+                    KcalRing(frac, 124, 10f, Turmeric) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            AnimatedNumber(if (eaten > store.goal) eaten - store.goal else remaining, 30, if (eaten > store.goal) Clay else Cream)
-                            Text(
-                                if (eaten > store.goal) "kcal over" else "kcal left",
-                                fontSize = 10.5.sp, color = Cream.copy(alpha = 0.68f), fontWeight = FontWeight.SemiBold
-                            )
+                            AnimatedNumber(remaining, 30, Cream)
+                            Text("kcal left", fontSize = 10.5.sp, color = Cream.copy(alpha = 0.68f), fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -706,24 +677,6 @@ private fun TodayScreen(store: Store, refresh: () -> Unit, version: Int, onLogFo
                 }
             }
             KcalProgressBar(if (store.waterGoal > 0) glasses.toFloat() / store.waterGoal else 0f, Water)
-            val segs = store.waterGoal.coerceIn(3, 14)
-            Row(
-                Modifier.fillMaxWidth().height(14.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                for (i in 0 until segs) {
-                    val filled = i < glasses
-                    Box(
-                        Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(5.dp))
-                            .background(
-                                if (filled) Brush.verticalGradient(listOf(Water, Water.copy(alpha = 0.68f)))
-                                else Brush.verticalGradient(listOf(FieldFill, FieldFill))
-                            )
-                            .border(1.dp, if (filled) Color.Transparent else Hairline, RoundedCornerShape(5.dp))
-                    )
-                }
-            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("${fmtI(glasses * store.glassMl)} ml", style = MaterialTheme.typography.bodySmall, color = Muted)
                 Text("${fmtI(store.waterGoal * store.glassMl)} ml goal", style = MaterialTheme.typography.bodySmall, color = Dim)

@@ -1,8 +1,6 @@
 /// Pure formatting, date and numeric helpers shared by the KCAL domain and UI.
 namespace kcal
 
-pub const APP_VERSION: str = "2.0.0"
-
 pub fn clamp_f(v: f64, lo: f64, hi: f64) -> f64 {
     if v < lo { lo } else if v > hi { hi } else { v }
 }

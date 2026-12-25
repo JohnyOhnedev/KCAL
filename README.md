@@ -6,7 +6,7 @@ KCAL ships in two builds from one food database: a **native Android app** (Kotli
 
 > **Web/PWA rewrite:** the web app UI and logic now live in **Blood** (`blood/pkg/kcal/*.blood`, compiled to `kcal.wasm` with Blood 0.0.19), rendered by Blood's browser UI host (`host.js` / `window.js` / `render.js`) with a small JS bridge (`main.js`) for localStorage, files, clipboard, haptics, install prompts and network lookups. The food table is bundled as `foods.kcal`, and `kcal-v1` localStorage data remains compatible with older versions.
 
-> **Current version: v2.0.0** (versionCode 16, on `main`) · **Latest published release: [v1.6.0](https://github.com/JohnyOhnedev/KCAL/releases/tag/v1.6.0)** · **1,700 foods** · Android 7.0+ (minSdk 24) · iPhone/iPad via the installable web app
+> **Current version: v2.0.0** (versionCode 16, on `main`) · **Latest published release: [v2.0.0](https://github.com/JohnyOhnedev/KCAL/releases/tag/v2.0.0)** · **1,700 foods** · Android 7.0+ (minSdk 24) · iPhone/iPad via the installable web app
 
 ## What's new
 
@@ -65,7 +65,7 @@ KCAL then opens full-screen from its icons with no browser chrome, respects the 
 python -m http.server 8000
 ```
 
-Then open `http://<your-computer-ip>:8000` on your phone (same Wi-Fi) and use **Add to Home Screen** to install it like an app — or just open `index.html` in any browser. It works offline-first with no build step, and everything is stored only on that phone (`localStorage`). On Android, Chrome offers a one-tap **Install** prompt from the “You” tab; on iPhone, the same card shows the exact Safari steps.
+Then open `http://<your-computer-ip>:8000` on your phone (same Wi-Fi) and use **Add to Home Screen** to install it like an app. The Blood/Wasm bundle uses ES modules and `fetch`, so it must be served over HTTP (opening `index.html` directly via `file://` will not work). It works offline-first with no build step, and everything is stored only on that phone (`localStorage`). On Android, Chrome offers a one-tap **Install** prompt from the “You” tab; on iPhone, the same card shows the exact Safari steps.
 
 ## Build from source
 

@@ -2,7 +2,7 @@
    Keeps the web app — including the iPhone/iPad home-screen app — usable
    without a network after the first load. Bump CACHE when the app shell
    changes so phones pick up the new version. */
-const CACHE = "kcal-shell-v2.0.0";
+const CACHE = "kcal-shell-v2.0.0-r2";
 const SHELL = [
   "./", "index.html", "style.css", "main.js", "host.js", "window.js", "render.js",
   "abi.js", "editor.js", "trap.js", "ui.wgsl", "kcal.wasm", "foods.kcal",

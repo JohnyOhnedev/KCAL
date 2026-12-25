@@ -117,7 +117,7 @@ fun FoodsScreen(store: Store, refresh: () -> Unit, onOpenFood: (Food) -> Unit, o
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 178.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 204.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
